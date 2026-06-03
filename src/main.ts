@@ -99,17 +99,20 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
             <h1>Portal</h1>
             <button class="icon-button" data-close-window="portal" type="button" aria-label="Fechar Portal">X</button>
           </header>
-          <div class="portal-controls">
-            <div class="segmented">
-              <button data-difficulty="normal" type="button">Normal</button>
-              <button data-difficulty="heroic" type="button">Heroic</button>
+          <div class="portal-content">
+            <div class="portal-bg"></div>
+            <div class="portal-controls">
+              <div class="segmented">
+                <button data-difficulty="normal" type="button">Normal</button>
+                <button data-difficulty="heroic" type="button">Heroic</button>
+              </div>
+              <button id="prev-zone" type="button">Zona anterior</button>
+              <button id="next-zone" type="button">Proxima zona</button>
+              <button id="boss" type="button">Desafiar chefe</button>
             </div>
-            <button id="prev-zone" type="button">Zona anterior</button>
-            <button id="next-zone" type="button">Proxima zona</button>
-            <button id="boss" type="button">Desafiar chefe</button>
+            <div class="portal-meta" id="portal-meta"></div>
+            <div class="portal-map" id="portal-map"></div>
           </div>
-          <div class="portal-meta" id="portal-meta"></div>
-          <div class="portal-map" id="portal-map"></div>
         </article>
 
         <article class="panel manager-window sigils-window" data-window="sigils">

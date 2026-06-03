@@ -264,9 +264,16 @@ function createHero(id: HeroClass, unlocked: boolean): HeroState {
   }
 }
 
+function pickMonsterForZone(zone: GameState['zone'], random: () => number): (typeof MONSTERS)[number] {
+  const tier = (zone.act - 1) * 6 + zone.zone
+  if (tier <= 3) return pick(MONSTERS.slice(0, 2), random)
+  if (tier <= 8) return pick(MONSTERS.slice(0, 3), random)
+  return pick(MONSTERS, random)
+}
+
 function createMonster(seedOffset: number, zone: GameState['zone']): MonsterState {
   const random = createRng(Date.now() + seedOffset)
-  const definition = pick(MONSTERS, random)
+  const definition = pickMonsterForZone(zone, random)
   const scale = zoneScale(zone)
 
   return {
