@@ -1,29 +1,60 @@
 name: CI
 
 on:
-  pull_request:
   push:
-    branches:
-      - main
+    branches: [main, cursor]
+  pull_request:
+    branches: [main]
 
 jobs:
   web:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: '22'
           cache: npm
+      - run: npm ci
+      - run: npm run assets:heroes
+      - run: npm run assets:validate
+      - run: npm run test
+      - run: npm run build
 
-      - name: Install dependencies
-        run: npm ci
+  e2e:
+    runs-on: ubuntu-latest
+    needs: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run assets:heroes
+      - run: npx playwright install chromium
+      - run: |
+          npm run dev &
+          for i in $(seq 1 40); do
+            curl -sf http://127.0.0.1:1420 >/dev/null && break
+            sleep 1
+          done
+          npm run test:e2e
 
-      - name: Test
-        run: npm run test
-
-      - name: Build
-        run: npm run build
+  tauri-macos:
+    runs-on: macos-latest
+    needs: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: npm run assets:heroes
+      - run: npm run tauri:build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deskbound-heroes-macos
+          path: src-tauri/target/release/bundle/macos/*.app

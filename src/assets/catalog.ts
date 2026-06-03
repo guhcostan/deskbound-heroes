@@ -1,6 +1,5 @@
-import type { HeroClass, Slot } from '../sim/types'
+import type { HeroClass, Rarity, Slot } from '../sim/types'
 
-/** Central asset paths — sprites, atlases, and generated references. */
 export const ASSETS = {
   sprites: {
     frame: 96,
@@ -16,6 +15,18 @@ export const ASSETS = {
       oracle: {
         idle: '/assets/sprites/oracle-idle.png',
         cast: '/assets/sprites/oracle-cast.png',
+      },
+      brawler: {
+        idle: '/assets/sprites/brawler-idle.png',
+        attack: '/assets/sprites/brawler-attack.png',
+      },
+      mystic: {
+        idle: '/assets/sprites/mystic-idle.png',
+        cast: '/assets/sprites/mystic-cast.png',
+      },
+      sentinel: {
+        idle: '/assets/sprites/sentinel-idle.png',
+        attack: '/assets/sprites/sentinel-attack.png',
       },
     },
   },
@@ -33,6 +44,70 @@ export const ASSETS = {
   },
 } as const
 
+type RegionRect = { x: number; y: number; w: number; h: number; slice?: [number, number, number, number] }
+type GuiManifest = { atlas: string; size: [number, number]; regions: Record<string, RegionRect> }
+type VfxManifest = {
+  atlas: string
+  size: [number, number]
+  cell: number
+  regions: Record<string, { col: number; row: number; frames: number }>
+}
+type EnvManifest = {
+  atlas: string
+  size: [number, number]
+  stripHeight: number
+  acts: Record<string, RegionRect>
+}
+
+let guiManifest: GuiManifest | null = null
+let vfxManifest: VfxManifest | null = null
+let envManifest: EnvManifest | null = null
+
+export async function loadAssetManifests() {
+  const [gui, vfx, env] = await Promise.all([
+    fetch('/assets/atlases/gui-regions.json').then((r) => r.json() as Promise<GuiManifest>),
+    fetch('/assets/atlases/vfx-regions.json').then((r) => r.json() as Promise<VfxManifest>),
+    fetch('/assets/atlases/environment-regions.json').then((r) => r.json() as Promise<EnvManifest>),
+  ])
+  guiManifest = gui
+  vfxManifest = vfx
+  envManifest = env
+}
+
+export function guiRegion(id: string): RegionRect | undefined {
+  return guiManifest?.regions[id]
+}
+
+export function guiBorderImage(id: string): string {
+  const region = guiRegion(id)
+  if (!region) return ''
+  const sheet = guiManifest?.atlas ?? ASSETS.atlases.gui
+  return `url("${sheet}") ${-region.x}px ${-region.y}px / ${guiManifest?.size[0]}px ${guiManifest?.size[1]}px no-repeat border-box`
+}
+
+/** Applies 9-slice border-image tokens from gui-regions.json to the document root. */
+export function applyGuiTheme() {
+  if (!guiManifest) return
+  const root = document.documentElement
+  const sheet = guiManifest.atlas
+  for (const [id, region] of Object.entries(guiManifest.regions)) {
+    if (!region.slice) continue
+    const [top, right, bottom, left] = region.slice
+    root.style.setProperty(`--gui-${id}-image`, `url("${sheet}")`)
+    root.style.setProperty(`--gui-${id}-slice`, `${top} ${right} ${bottom} ${left} fill`)
+    root.style.setProperty(`--gui-${id}-width`, `${top}px ${right}px ${bottom}px ${left}px`)
+  }
+}
+
+export function vfxRegion(id: string) {
+  return vfxManifest?.regions[id]
+}
+
+export function environmentForAct(act: number): RegionRect {
+  const key = String(Math.min(3, Math.max(1, act)))
+  return envManifest?.acts[key] ?? { x: 0, y: (act - 1) * 280, w: 1536, h: 280 }
+}
+
 const FRAME = ASSETS.sprites.frame
 
 export function heroSpriteStyle(heroId: HeroClass, frame = 0): string {
@@ -41,7 +116,6 @@ export function heroSpriteStyle(heroId: HeroClass, frame = 0): string {
   return `url("${sheet}") ${x}px 0 / ${FRAME * 4}px ${FRAME}px no-repeat`
 }
 
-/** Item icon grid on deskbound-item-icons.png (6 columns × 96px cells). */
 export const ITEM_ICON_CELL = 96
 
 export const ITEM_ICON_BY_SLOT: Record<Slot, { col: number; row: number }> = {
@@ -53,10 +127,24 @@ export const ITEM_ICON_BY_SLOT: Record<Slot, { col: number; row: number }> = {
   ring: { col: 5, row: 0 },
 }
 
-export function itemIconStyle(slot: Slot): string {
-  const { col, row } = ITEM_ICON_BY_SLOT[slot]
+const RARITY_ICON_ROW: Record<Rarity, number> = {
+  common: 0,
+  uncommon: 1,
+  rare: 2,
+  epic: 3,
+  mythic: 4,
+  relic: 5,
+  astral: 6,
+  cosmic: 7,
+}
+
+export function itemIconStyle(slot: Slot, rarity: Rarity = 'common'): string {
+  const { col } = ITEM_ICON_BY_SLOT[slot]
+  const row = RARITY_ICON_ROW[rarity] ?? 0
   const x = -col * ITEM_ICON_CELL
   const y = -row * ITEM_ICON_CELL
   const sheet = ASSETS.atlases.items
-  return `url("${sheet}") ${x}px ${y}px / ${ITEM_ICON_CELL * 6}px ${ITEM_ICON_CELL * 4}px no-repeat`
+  return `url("${sheet}") ${x}px ${y}px / ${ITEM_ICON_CELL * 6}px ${ITEM_ICON_CELL * 8}px no-repeat`
 }
+
+export const PORTAL_MAP_BG = ASSETS.generated.portalMap

@@ -3,21 +3,32 @@ import { LogicalSize } from '@tauri-apps/api/dpi'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
 import { TinyRpgScene } from './game/TinyRpgScene'
-import { HEROES, RARITY_COLORS, SLOT_NAMES } from './sim/content'
+import { DIFFICULTIES } from './sim/constants'
+import { HEROES, PETS, RARITY_COLORS, SIGIL_NODES, SKILL_NODES, SLOT_NAMES } from './sim/content'
 import {
-  buySigilUpgrade,
+  ACTS,
+  ZONES_PER_ACT,
+  buySigilNode,
+  buySkillPoint,
   challengeBoss,
   equipBestItems,
   equipItem,
   meltLowRarity,
   setDifficulty,
+  setFormation,
   setPortalStage,
-  sigilUpgradeCost,
+  sigilNodeCost,
   tick,
   transmuteRarity,
 } from './sim/engine'
-import { loadGame, resetGame, saveGame } from './sim/storage'
-import { heroSpriteStyle, itemIconStyle } from './assets/catalog'
+import { exportSaveJson, importSaveJson, loadGame, resetGame, saveGame } from './sim/storage'
+import {
+  applyGuiTheme,
+  heroSpriteStyle,
+  itemIconStyle,
+  loadAssetManifests,
+  PORTAL_MAP_BG,
+} from './assets/catalog'
 import type { GameState, HeroClass, Slot } from './sim/types'
 
 type WindowId = 'status' | 'hero' | 'portal' | 'sigils' | 'log'
@@ -36,6 +47,16 @@ let alwaysOnTop = false
 let selectedHero: HeroClass = 'guardian'
 let activeWindows = new Set<WindowId>(['hero'])
 
+const WINDOW_POS_KEY = 'deskbound-window-pos'
+
+void loadAssetManifests().then(() => applyGuiTheme())
+
+if ('__TAURI_INTERNALS__' in window) {
+  window.addEventListener('DOMContentLoaded', () => {
+    void restoreWindowPosition()
+  })
+}
+
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <main class="app-shell is-mini" id="shell">
     <section class="manager" id="manager" aria-label="Menu de heroi">
@@ -53,6 +74,10 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
         </nav>
         <div class="top-actions">
           <button id="pin-window" type="button">Fixar: off</button>
+          <button id="export-save" type="button">Export</button>
+          <button id="import-save" type="button">Import</button>
+          <button id="motion-toggle" type="button">Motion: on</button>
+          <button id="ui-scale" type="button" title="Escala da UI">UI: 100%</button>
           <button id="close-manager" type="button">Mini</button>
           <button id="reset" type="button">Reset</button>
         </div>
@@ -66,6 +91,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           </header>
           <div class="status-grid">
             <div class="stat-scroll" id="status-party"></div>
+            <div class="skill-board" id="status-skills"></div>
+            <div class="achievement-list" id="status-achievements"></div>
             <div class="progress-box">
               <div class="metric"><span>Ouro</span><strong id="status-gold">0</strong></div>
               <div class="metric"><span>Bau</span><strong id="status-chest">0%</strong></div>
@@ -81,7 +108,12 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
             <button class="icon-button" data-close-window="hero" type="button" aria-label="Fechar Hero">X</button>
           </header>
           <div class="hero-layout">
+            <div class="hero-tabs">
+              <button type="button" class="hero-tab is-active" data-hero-tab="sheet">Ficha</button>
+              <button type="button" class="hero-tab" data-hero-tab="formation">Formacao</button>
+            </div>
             <div class="hero-picker" id="hero-picker"></div>
+            <section class="formation-panel is-hidden" id="formation-panel"></section>
             <section class="hero-sheet" id="hero-detail"></section>
             <section class="equipment-grid" id="equipment"></section>
             <section class="inventory-panel">
@@ -100,9 +132,8 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
             <button class="icon-button" data-close-window="portal" type="button" aria-label="Fechar Portal">X</button>
           </header>
           <div class="portal-controls">
-            <div class="segmented">
-              <button data-difficulty="normal" type="button">Normal</button>
-              <button data-difficulty="heroic" type="button">Heroic</button>
+            <div class="segmented difficulty-row">
+              ${DIFFICULTIES.map((d) => `<button data-difficulty="${d}" type="button">${d}</button>`).join('')}
             </div>
             <button id="prev-zone" type="button">Zona anterior</button>
             <button id="next-zone" type="button">Proxima zona</button>
@@ -236,15 +267,15 @@ function bindControls() {
   })
 
   document.querySelector<HTMLButtonElement>('#prev-zone')!.addEventListener('click', () => {
-    const zone = state.zone.zone > 1 ? state.zone.zone - 1 : 1
+    const zone = state.zone.zone > 1 ? state.zone.zone - 1 : ZONES_PER_ACT
     const act = state.zone.zone > 1 ? state.zone.act : Math.max(1, state.zone.act - 1)
-    state = setPortalStage(state, act, state.zone.zone > 1 ? zone : 6)
+    state = setPortalStage(state, act, state.zone.zone > 1 ? zone : ZONES_PER_ACT)
     renderUi(state)
   })
 
   document.querySelector<HTMLButtonElement>('#next-zone')!.addEventListener('click', () => {
-    const zone = state.zone.zone < 6 ? state.zone.zone + 1 : 1
-    const act = state.zone.zone < 6 ? state.zone.act : Math.min(3, state.zone.act + 1)
+    const zone = state.zone.zone < ZONES_PER_ACT ? state.zone.zone + 1 : 1
+    const act = state.zone.zone < ZONES_PER_ACT ? state.zone.act : Math.min(ACTS, state.zone.act + 1)
     state = setPortalStage(state, act, zone)
     renderUi(state)
   })
@@ -280,9 +311,86 @@ function bindControls() {
 
   document.querySelector<HTMLElement>('#sigil-list')!.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-sigil]')
-    if (!button) return
-    state = buySigilUpgrade(state, button.dataset.sigil as Parameters<typeof buySigilUpgrade>[1])
+    if (!button?.dataset.sigil) return
+    state = buySigilNode(state, button.dataset.sigil)
     renderUi(state)
+  })
+
+  document.querySelector<HTMLElement>('#status-skills')!.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-skill]')
+    if (!button?.dataset.skill) return
+    state = buySkillPoint(state, selectedHero, button.dataset.skill)
+    renderUi(state)
+  })
+
+  document.querySelectorAll<HTMLButtonElement>('[data-hero-tab]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const tab = button.dataset.heroTab
+      document.querySelectorAll<HTMLButtonElement>('[data-hero-tab]').forEach((b) => {
+        b.classList.toggle('is-active', b.dataset.heroTab === tab)
+      })
+      const formation = tab === 'formation'
+      document.querySelector('#formation-panel')!.classList.toggle('is-hidden', !formation)
+      document.querySelector('#hero-detail')!.classList.toggle('is-hidden', formation)
+      document.querySelector('#equipment')!.classList.toggle('is-hidden', formation)
+      document.querySelector('.inventory-panel')!.classList.toggle('is-hidden', formation)
+    })
+  })
+
+  document.querySelector<HTMLElement>('#formation-panel')!.addEventListener('click', (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-formation-hero]')
+    if (!button?.dataset.formationHero) return
+    const id = button.dataset.formationHero as HeroClass
+    const order = state.formation.includes(id)
+      ? state.formation.filter((h) => h !== id)
+      : [...state.formation, id]
+    state = setFormation(state, order)
+    renderUi(state)
+  })
+
+  document.querySelector<HTMLButtonElement>('#export-save')!.addEventListener('click', () => {
+    const blob = new Blob([exportSaveJson(state)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'deskbound-heroes-save.json'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  })
+
+  document.querySelector<HTMLButtonElement>('#import-save')!.addEventListener('click', () => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'application/json'
+    input.onchange = () => {
+      const file = input.files?.[0]
+      if (!file) return
+      const reader = new FileReader()
+      reader.onload = () => {
+        try {
+          state = importSaveJson(String(reader.result))
+          renderUi(state)
+        } catch {
+          addLogLine('Import falhou.')
+        }
+      }
+      reader.readAsText(file)
+    }
+    input.click()
+  })
+
+  document.querySelector<HTMLButtonElement>('#motion-toggle')!.addEventListener('click', () => {
+    const on = document.documentElement.classList.toggle('reduced-motion')
+    document.querySelector<HTMLButtonElement>('#motion-toggle')!.textContent = `Motion: ${on ? 'off' : 'on'}`
+  })
+
+  const UI_SCALES = [0.9, 1, 1.1] as const
+  let uiScaleIndex = 1
+  document.querySelector<HTMLButtonElement>('#ui-scale')!.addEventListener('click', () => {
+    uiScaleIndex = (uiScaleIndex + 1) % UI_SCALES.length
+    const scale = UI_SCALES[uiScaleIndex]!
+    document.documentElement.style.setProperty('--ui-scale', String(scale))
+    document.querySelector<HTMLButtonElement>('#ui-scale')!.textContent = `UI: ${Math.round(scale * 100)}%`
   })
 
   document.querySelector<HTMLButtonElement>('#reset')!.addEventListener('click', () => {
@@ -300,8 +408,34 @@ async function setManagerOpen(open: boolean) {
   document.querySelector<HTMLButtonElement>('#toggle-manager')!.textContent = open ? 'Mini' : 'Menu'
 
   if ('__TAURI_INTERNALS__' in window) {
-    await getCurrentWindow().setSize(new LogicalSize(open ? 1280 : 720, open ? 760 : 180))
+    const win = getCurrentWindow()
+    if (open) await persistWindowPosition()
+    await win.setSize(new LogicalSize(open ? 1280 : 720, open ? 760 : 180))
+    if (!open) await restoreWindowPosition()
   }
+}
+
+async function persistWindowPosition() {
+  if (!('__TAURI_INTERNALS__' in window)) return
+  const pos = await getCurrentWindow().outerPosition()
+  localStorage.setItem(WINDOW_POS_KEY, JSON.stringify({ x: pos.x, y: pos.y }))
+}
+
+async function restoreWindowPosition() {
+  if (!('__TAURI_INTERNALS__' in window)) return
+  const raw = localStorage.getItem(WINDOW_POS_KEY)
+  if (!raw) return
+  try {
+    const { x, y } = JSON.parse(raw) as { x: number; y: number }
+    const { PhysicalPosition } = await import('@tauri-apps/api/dpi')
+    await getCurrentWindow().setPosition(new PhysicalPosition(Math.round(x), Math.round(y)))
+  } catch {
+    /* ignore */
+  }
+}
+
+function addLogLine(message: string) {
+  state.log = [message, ...state.log].slice(0, 7)
 }
 
 async function setAlwaysOnTop(value: boolean) {
@@ -324,14 +458,61 @@ function renderUi(current: GameState) {
   document.querySelector('#status-chest')!.textContent =
     `${Math.floor((current.chestProgress / 12) * 100)}%`
   document.querySelector('#status-offline')!.textContent = `${current.unlocks.offlineMinutes} min`
-  document.querySelector('#status-slots')!.textContent = `${current.unlocks.heroSlots}/3`
+  document.querySelector('#status-slots')!.textContent = `${current.unlocks.heroSlots}/6`
 
   renderWindowVisibility()
   renderStatus(current)
   renderHero(current)
   renderPortal(current)
   renderSigils(current)
+  renderStatusSkills(current)
+  renderAchievements(current)
+  renderFormation(current)
   renderLog(current)
+}
+
+function renderStatusSkills(current: GameState) {
+  const hero = current.heroes.find((h) => h.id === selectedHero)
+  if (!hero) return
+  const nodes = SKILL_NODES.filter((n) => n.heroId === hero.id)
+  document.querySelector('#status-skills')!.innerHTML = `
+    <p class="skill-points">Pontos: ${hero.skillPoints}</p>
+    <div class="skill-nodes">
+      ${nodes
+        .map((node) => {
+          const rank = current.skillRanks[hero.id]?.[node.id] ?? 0
+          return `<button type="button" data-skill="${node.id}" ${hero.skillPoints <= 0 || rank >= node.maxPoints ? 'disabled' : ''}>${node.name} ${rank}/${node.maxPoints}</button>`
+        })
+        .join('')}
+    </div>
+  `
+}
+
+function renderAchievements(current: GameState) {
+  document.querySelector('#status-achievements')!.innerHTML =
+    current.achievements.length > 0
+      ? `<ul>${current.achievements.map((id) => `<li>${id}</li>`).join('')}</ul>`
+      : '<p>Nenhuma conquista ainda.</p>'
+}
+
+function renderFormation(current: GameState) {
+  document.querySelector('#formation-panel')!.innerHTML = `
+    <p>Selecione a ordem da patrulha (${current.formation.length}/${current.unlocks.heroSlots})</p>
+    <div class="formation-grid">
+      ${current.heroes
+        .filter((h) => h.unlocked)
+        .map(
+          (hero) => `
+          <button type="button" class="${current.formation.includes(hero.id) ? 'is-active' : ''}" data-formation-hero="${hero.id}">
+            <span class="avatar ${hero.id}" style="background:${heroSpriteStyle(hero.id)}"></span>
+            ${HEROES[hero.id].name}
+          </button>
+        `,
+        )
+        .join('')}
+    </div>
+    <p class="pets-label">Pets: ${current.petsUnlocked.length}/${PETS.length}</p>
+  `
 }
 
 function renderWindowVisibility() {
@@ -399,7 +580,9 @@ function renderHero(current: GameState) {
   document.querySelector('#equipment')!.innerHTML = Object.entries(SLOT_NAMES)
     .map(([slot, label]) => {
       const item = equipment[slot as keyof typeof equipment]
-      const iconBg = item ? itemIconStyle(item.slot as Slot) : itemIconStyle(slot as Slot)
+      const iconBg = item
+        ? itemIconStyle(item.slot as Slot, item.rarity)
+        : itemIconStyle(slot as Slot)
       return `
         <article class="equipment-slot ${item ? '' : 'empty'}">
           <span class="slot-icon" style="background:${iconBg}"></span>
@@ -414,7 +597,7 @@ function renderHero(current: GameState) {
     .slice(0, 30)
     .map((item) => {
       const color = RARITY_COLORS[item.rarity]
-      const iconBg = itemIconStyle(item.slot)
+      const iconBg = itemIconStyle(item.slot, item.rarity)
       return `
         <article class="item is-clickable" data-item-id="${item.id}" style="--rarity:${color}">
           <span class="item-icon" style="background:${iconBg}" title="${SLOT_NAMES[item.slot]}"></span>
@@ -431,21 +614,25 @@ function renderHero(current: GameState) {
 function renderPortal(current: GameState) {
   document.querySelector('#portal-meta')!.innerHTML = `
     <strong>Ato ${current.zone.act} / Zona ${current.zone.zone}</strong>
-    <span>${current.zone.difficulty} | ${current.zone.kills}/${current.zone.zone * 4} patrulhas</span>
+    <span>${current.zone.difficulty} | ${current.zone.kills}/${current.zone.zone * 3} patrulhas</span>
   `
 
-  document.querySelector('#portal-map')!.innerHTML = Array.from({ length: 3 }, (_, actIndex) => {
+  const mapEl = document.querySelector<HTMLElement>('#portal-map')!
+  mapEl.style.backgroundImage = `url("${PORTAL_MAP_BG}")`
+
+  mapEl.innerHTML = Array.from({ length: ACTS }, (_, actIndex) => {
     const act = actIndex + 1
     return `
       <section class="act-lane">
         <strong>Ato ${act}</strong>
-        <div>
-          ${Array.from({ length: 6 }, (_, zoneIndex) => {
+        <div class="act-nodes">
+          ${Array.from({ length: ZONES_PER_ACT }, (_, zoneIndex) => {
             const zone = zoneIndex + 1
             const active = current.zone.act === act && current.zone.zone === zone ? 'is-current' : ''
+            const boss = zone === ZONES_PER_ACT ? 'is-boss' : ''
             return `
-              <button class="map-node ${active}" data-act="${act}" data-zone="${zone}" type="button">
-                ${act}-${zone}
+              <button class="map-node ${active} ${boss}" data-act="${act}" data-zone="${zone}" type="button">
+                ${act}-${zone}${boss ? ' ★' : ''}
               </button>
             `
           }).join('')}
@@ -460,41 +647,28 @@ function renderPortal(current: GameState) {
 }
 
 function renderSigils(current: GameState) {
-  const sigils = [
-    {
-      id: 'hero-slot',
-      title: 'Formacao',
-      body: `Slots ativos: ${current.unlocks.heroSlots}/3`,
-    },
-    {
-      id: 'auto-chest',
-      title: 'Bau automatico',
-      body: current.unlocks.autoOpenChest ? 'Ativo' : 'Acelera abertura de baus',
-    },
-    {
-      id: 'offline-cap',
-      title: 'Memoria offline',
-      body: `Limite: ${current.unlocks.offlineMinutes} min`,
-    },
-  ] as const
-
-  document.querySelector('#sigil-list')!.innerHTML = sigils
-    .map((sigil) => {
-      const cost = sigilUpgradeCost(current, sigil.id)
-      const disabled = cost === 0 || current.gold < cost ? 'disabled' : ''
-      return `
-        <article class="sigil-card">
-          <div>
-            <strong>${sigil.title}</strong>
-            <span>${sigil.body}</span>
-          </div>
-          <button data-sigil="${sigil.id}" ${disabled} type="button">
-            ${cost === 0 ? 'Ativo' : `${cost} ouro`}
-          </button>
-        </article>
-      `
-    })
-    .join('')
+  document.querySelector('#sigil-list')!.innerHTML = SIGIL_NODES.map((node) => {
+    const rank = current.sigilRanks[node.id] ?? 0
+    const cost = rank >= node.maxLevel ? 0 : sigilNodeCost(node, rank)
+    const disabled = cost === 0 || current.gold < cost ? 'disabled' : ''
+    const body =
+      node.id === 'hero-slot'
+        ? `Slots: ${current.unlocks.heroSlots}/6`
+        : node.id === 'offline-cap'
+          ? `Limite: ${current.unlocks.offlineMinutes} min`
+          : node.description
+    return `
+      <article class="sigil-card">
+        <div>
+          <strong>${node.name} (${rank}/${node.maxLevel})</strong>
+          <span>${body}</span>
+        </div>
+        <button data-sigil="${node.id}" ${disabled} type="button">
+          ${cost === 0 ? 'Max' : `${cost} ouro`}
+        </button>
+      </article>
+    `
+  }).join('')
 }
 
 function renderLog(current: GameState) {

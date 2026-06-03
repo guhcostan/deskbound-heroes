@@ -1,4 +1,23 @@
-import { HEROES, ITEM_NAMES, MONSTERS, RARITIES } from './content'
+import {
+  ACHIEVEMENT_DEFS,
+  ALL_HERO_IDS,
+  CHESTS,
+  HEROES,
+  ITEM_NAMES,
+  MONSTERS,
+  PETS,
+  RARITIES,
+  SIGIL_NODES,
+  SKILL_NODES,
+  randomAffix,
+} from './content'
+import {
+  ACTS,
+  DIFFICULTY_MULTIPLIER,
+  MAX_HERO_SLOTS,
+  ZONES_PER_ACT,
+  type Difficulty,
+} from './constants'
 import { createRng, pick } from './rng'
 import type {
   GameState,
@@ -12,17 +31,15 @@ import type {
 
 const SAVE_VERSION = 1
 const MAX_LOG_LINES = 7
-const ACTS = 3
-const ZONES_PER_ACT = 6
 const SLOTS: Slot[] = ['weapon', 'helm', 'armor', 'boots', 'charm', 'ring']
-export type SigilUpgrade = 'hero-slot' | 'auto-chest' | 'offline-cap'
+
+export type LegacySigilUpgrade = 'hero-slot' | 'auto-chest' | 'offline-cap'
 
 export function createInitialState(now = Date.now()): GameState {
-  const heroes: HeroState[] = [
-    createHero('guardian', true),
-    createHero('sharpshot', false),
-    createHero('oracle', false),
-  ]
+  const heroes: HeroState[] = ALL_HERO_IDS.map((id) => createHero(id, id === 'guardian'))
+
+  const equipped = {} as GameState['equipped']
+  for (const id of ALL_HERO_IDS) equipped[id] = {}
 
   return {
     version: SAVE_VERSION,
@@ -33,22 +50,15 @@ export function createInitialState(now = Date.now()): GameState {
     heroes,
     monsters: [createMonster(0, { act: 1, zone: 1, difficulty: 'normal', kills: 0 })],
     inventory: [],
-    equipped: {
-      guardian: {},
-      sharpshot: {},
-      oracle: {},
-    },
-    zone: {
-      act: 1,
-      zone: 1,
-      difficulty: 'normal',
-      kills: 0,
-    },
-    unlocks: {
-      autoOpenChest: false,
-      offlineMinutes: 20,
-      heroSlots: 1,
-    },
+    equipped,
+    zone: { act: 1, zone: 1, difficulty: 'normal', kills: 0 },
+    unlocks: { autoOpenChest: false, offlineMinutes: 20, heroSlots: 1 },
+    formation: ['guardian'],
+    skillRanks: {},
+    sigilRanks: {},
+    monsterKills: {},
+    petsUnlocked: [],
+    achievements: [],
     events: [],
     log: ['A patrulha começou no canto da sua mesa.'],
   }
@@ -59,7 +69,8 @@ export function tick(state: GameState, deltaMs: number): GameState {
   next.events = []
   const dt = Math.min(deltaMs, 5000) / 1000
   next.now += deltaMs
-  next.chestProgress += dt * (next.unlocks.autoOpenChest ? 1.35 : 0.85)
+  const chestRate = next.unlocks.autoOpenChest ? 1.35 : 0.85
+  next.chestProgress += dt * chestRate * (1 + sigilBonus(next, 'chest'))
 
   ensureMonsters(next)
   updateHeroes(next, dt)
@@ -68,10 +79,11 @@ export function tick(state: GameState, deltaMs: number): GameState {
 
   if (next.chestProgress >= 12) {
     next.chestProgress = 0
-    awardItem(next, 'Baú aberto')
+    awardChestLoot(next)
   }
 
   unlockProgress(next)
+  checkAchievements(next)
   return next
 }
 
@@ -102,9 +114,7 @@ export function equipItem(state: GameState, heroId: HeroClass, itemId: string): 
   const previous = heroEquipment[item.slot]
   heroEquipment[item.slot] = item
   next.inventory = next.inventory.filter((candidate) => candidate.id !== itemId)
-  if (previous) {
-    next.inventory.push(previous)
-  }
+  if (previous) next.inventory.push(previous)
   addLog(next, `${item.name} equipado em ${HEROES[heroId].name}.`)
   return next
 }
@@ -122,9 +132,7 @@ export function equipBestItems(state: GameState, heroId: HeroClass): GameState {
     if (best && (!current || scoreItem(best) > scoreItem(current))) {
       heroEquipment[slot] = best
       next.inventory = next.inventory.filter((item) => item.id !== best.id)
-      if (current) {
-        next.inventory.push(current)
-      }
+      if (current) next.inventory.push(current)
       addLog(next, `${best.name} equipado em ${HEROES[heroId].name}.`)
     }
   }
@@ -139,11 +147,7 @@ export function meltLowRarity(state: GameState): GameState {
   next.inventory = next.inventory.filter((item) => keep.has(item.rarity))
   const value = melted.reduce((sum, item) => sum + item.value, 0)
   next.gold += value
-
-  if (melted.length > 0) {
-    addLog(next, `${melted.length} itens fundidos por ${value} ouro.`)
-  }
-
+  if (melted.length > 0) addLog(next, `${melted.length} itens fundidos por ${value} ouro.`)
   return next
 }
 
@@ -168,25 +172,16 @@ export function setPortalStage(state: GameState, act: number, zone: number): Gam
   const targetAct = clamp(Math.round(act), 1, ACTS)
   const targetZone = clamp(Math.round(zone), 1, ZONES_PER_ACT)
 
-  next.zone = {
-    ...next.zone,
-    act: targetAct,
-    zone: targetZone,
-    kills: 0,
-  }
+  next.zone = { ...next.zone, act: targetAct, zone: targetZone, kills: 0 }
   next.monsters = [createMonster(next.nextItemId, next.zone)]
   next.chestProgress = Math.min(next.chestProgress, 10)
   addLog(next, `Portal aberto em Ato ${targetAct}, zona ${targetZone}.`)
   return next
 }
 
-export function setDifficulty(state: GameState, difficulty: GameState['zone']['difficulty']): GameState {
+export function setDifficulty(state: GameState, difficulty: Difficulty): GameState {
   const next = cloneState(state)
-  next.zone = {
-    ...next.zone,
-    difficulty,
-    kills: 0,
-  }
+  next.zone = { ...next.zone, difficulty, kills: 0 }
   next.monsters = [createMonster(next.nextItemId, next.zone)]
   addLog(next, `Dificuldade ${difficulty} selecionada.`)
   return next
@@ -200,55 +195,116 @@ export function challengeBoss(state: GameState): GameState {
   return next
 }
 
-export function buySigilUpgrade(state: GameState, upgrade: SigilUpgrade): GameState {
-  const next = cloneState(state)
-  const price = sigilUpgradeCost(next, upgrade)
+export function buySigilUpgrade(state: GameState, upgrade: LegacySigilUpgrade | string): GameState {
+  return buySigilNode(state, upgrade)
+}
 
-  if (price === 0) {
-    addLog(next, 'Esse sigil ja esta ativo.')
+export function buySigilNode(state: GameState, nodeId: string): GameState {
+  const next = cloneState(state)
+  const node = SIGIL_NODES.find((candidate) => candidate.id === nodeId)
+  if (!node) return next
+
+  const current = next.sigilRanks[nodeId] ?? 0
+  if (current >= node.maxLevel) {
+    addLog(next, `${node.name} no nivel maximo.`)
     return next
   }
 
+  const price = sigilNodeCost(node, current)
   if (next.gold < price) {
-    addLog(next, `Sigil precisa de ${price} ouro.`)
+    addLog(next, `${node.name} precisa de ${price} ouro.`)
     return next
   }
 
   next.gold -= price
-  if (upgrade === 'hero-slot') {
-    next.unlocks.heroSlots = Math.min(3, next.unlocks.heroSlots + 1)
-    const hero = next.heroes.find((candidate) => !candidate.unlocked)
-    if (hero) hero.unlocked = true
-    addLog(next, 'Sigil de formacao liberou mais um heroi.')
-  }
-
-  if (upgrade === 'auto-chest') {
-    next.unlocks.autoOpenChest = true
-    addLog(next, 'Sigil de bau automatico ativado.')
-  }
-
-  if (upgrade === 'offline-cap') {
-    next.unlocks.offlineMinutes = Math.min(180, next.unlocks.offlineMinutes + 20)
-    addLog(next, `Sigil offline aumentado para ${next.unlocks.offlineMinutes} min.`)
-  }
-
+  next.sigilRanks[nodeId] = current + 1
+  applySigilEffect(next, nodeId)
+  addLog(next, `${node.name} nivel ${current + 1}.`)
   return next
 }
 
-export function sigilUpgradeCost(state: GameState, upgrade: SigilUpgrade): number {
-  if (upgrade === 'hero-slot') {
-    return state.unlocks.heroSlots >= 3 ? 0 : state.unlocks.heroSlots === 1 ? 80 : 220
+export function buySkillPoint(state: GameState, heroId: HeroClass, nodeId: string): GameState {
+  const next = cloneState(state)
+  const hero = next.heroes.find((candidate) => candidate.id === heroId)
+  const node = SKILL_NODES.find((candidate) => candidate.id === nodeId && candidate.heroId === heroId)
+  if (!hero || !node) return next
+
+  const ranks = next.skillRanks[heroId] ?? {}
+  const current = ranks[nodeId] ?? 0
+  if (current >= node.maxPoints) return next
+  if (hero.skillPoints <= 0) {
+    addLog(next, 'Sem pontos de skill.')
+    return next
   }
 
-  if (upgrade === 'auto-chest') {
-    return state.unlocks.autoOpenChest ? 0 : 340
-  }
+  hero.skillPoints -= 1
+  ranks[nodeId] = current + 1
+  next.skillRanks[heroId] = ranks
+  addLog(next, `${node.name} +1 (${HEROES[heroId].name}).`)
+  return next
+}
 
-  if (upgrade === 'offline-cap') {
-    return state.unlocks.offlineMinutes >= 180 ? 0 : 120 + state.unlocks.offlineMinutes * 4
-  }
+export function setFormation(state: GameState, order: HeroClass[]): GameState {
+  const next = cloneState(state)
+  const unlocked = new Set(next.heroes.filter((h) => h.unlocked).map((h) => h.id))
+  next.formation = order.filter((id) => unlocked.has(id)).slice(0, next.unlocks.heroSlots)
+  if (next.formation.length === 0 && unlocked.has('guardian')) next.formation = ['guardian']
+  addLog(next, 'Formacao atualizada.')
+  return next
+}
 
-  return 0
+export function sigilUpgradeCost(state: GameState, upgrade: LegacySigilUpgrade): number {
+  const node = SIGIL_NODES.find((n) => n.id === upgrade)
+  if (!node) return 0
+  const current = state.sigilRanks[upgrade] ?? 0
+  if (current >= node.maxLevel) return 0
+  return sigilNodeCost(node, current)
+}
+
+export function sigilNodeCost(node: { baseCost: number }, currentLevel: number): number {
+  if (!node) return 0
+  return currentLevel === 0 ? node.baseCost : Math.round(node.baseCost * (1 + currentLevel * 0.45))
+}
+
+export { ACTS, ZONES_PER_ACT, MAX_HERO_SLOTS }
+
+function applySigilEffect(state: GameState, nodeId: string) {
+  if (nodeId === 'hero-slot') {
+    state.unlocks.heroSlots = Math.min(MAX_HERO_SLOTS, state.unlocks.heroSlots + 1)
+    const hero = state.heroes.find((candidate) => !candidate.unlocked)
+    if (hero) hero.unlocked = true
+  }
+  if (nodeId === 'auto-chest') state.unlocks.autoOpenChest = true
+  if (nodeId === 'offline-cap') state.unlocks.offlineMinutes = Math.min(180, state.unlocks.offlineMinutes + 20)
+}
+
+function sigilBonus(state: GameState, category: string): number {
+  let bonus = 0
+  for (const node of SIGIL_NODES) {
+    if (node.category !== category) continue
+    const rank = state.sigilRanks[node.id] ?? 0
+    bonus += rank * 0.05
+  }
+  return bonus
+}
+
+function awardChestLoot(state: GameState) {
+  const chest =
+    [...CHESTS].reverse().find((c) => state.zone.act >= c.minAct && state.zone.zone >= c.minZone) ??
+    CHESTS[0]!
+  awardItem(state, chest.name, rollChestRarity(chest))
+}
+
+function rollChestRarity(chest: (typeof CHESTS)[number]): Rarity | undefined {
+  const entries = Object.entries(chest.weights) as [Rarity, number][]
+  const total = entries.reduce((sum, [, w]) => sum + w, 0)
+  const roll = Math.random() * total
+  let acc = 0
+  for (const [rarity, weight] of entries) {
+    acc += weight
+    if (roll <= acc) return rarity
+  }
+  return 'common'
 }
 
 function createHero(id: HeroClass, unlocked: boolean): HeroState {
@@ -261,6 +317,7 @@ function createHero(id: HeroClass, unlocked: boolean): HeroState {
     skillCooldown: definition.skill.cooldown,
     attackTimer: definition.attackSpeed,
     unlocked,
+    skillPoints: 0,
   }
 }
 
@@ -296,7 +353,8 @@ function createBossMonster(state: GameState): MonsterState {
 }
 
 function ensureMonsters(state: GameState) {
-  while (state.monsters.length < Math.min(2, state.zone.zone)) {
+  const cap = Math.min(3, Math.max(1, Math.ceil(state.zone.zone / 5)))
+  while (state.monsters.length < cap) {
     state.monsters.push(createMonster(state.nextItemId + state.monsters.length, state.zone))
   }
 }
@@ -320,7 +378,7 @@ function updateHeroes(state: GameState, dt: number) {
         heroId: hero.id,
         targetInstanceId: monster.instanceId,
         damage,
-        attackKind: hero.id === 'sharpshot' ? 'arrow' : 'melee',
+        attackKind: hero.id === 'sharpshot' || hero.id === 'sentinel' ? 'arrow' : 'melee',
       })
     }
 
@@ -328,7 +386,7 @@ function updateHeroes(state: GameState, dt: number) {
       hero.skillCooldown += definition.skill.cooldown
       if (definition.skill.kind === 'heal') {
         const target = activeHeroes(state).sort((a, b) => a.hp - b.hp)[0]
-        target.hp = Math.min(HEROES[target.id].maxHp, target.hp + definition.skill.power)
+        target.hp = Math.min(HEROES[target.id].maxHp + skillHpBonus(state, target.id), target.hp + definition.skill.power)
         state.events.push({
           type: 'hero-skill',
           at: state.now,
@@ -386,12 +444,18 @@ function collectDeadMonsters(state: GameState) {
       monsterInstanceId: monster.instanceId,
       monsterName: monster.name,
     })
+    const baseId = monster.id.replace(/_boss$/, '')
+    state.monsterKills[baseId] = (state.monsterKills[baseId] ?? 0) + 1
+    checkPetUnlocks(state, baseId)
+
     state.zone.kills += 1
-    state.gold += Math.round((6 + state.zone.zone * 2 + state.zone.act * 5) * difficultyReward(state))
-    grantXp(state, Math.round((8 + state.zone.zone * 1.8 + state.zone.act * 4) * difficultyReward(state)))
+    const goldMult = (1 + sigilBonus(state, 'gold')) * petGoldMult(state)
+    state.gold += Math.round((6 + state.zone.zone * 2 + state.zone.act * 5) * difficultyReward(state) * goldMult)
+    grantXp(state, Math.round((8 + state.zone.zone * 1.8 + state.zone.act * 4) * difficultyReward(state) * petExpMult(state)))
+
     if (monster.isBoss) {
-      state.gold += 42 * state.zone.act
-      awardItem(state, monster.name, state.zone.difficulty === 'heroic' ? 'epic' : 'rare')
+      state.gold += Math.round(42 * state.zone.act * goldMult)
+      awardItem(state, monster.name, rollChestRarity(CHESTS.find((c) => c.id === 'boss')!))
       advancePortal(state)
       addLog(state, `${monster.name} derrotado. Portal estabilizado.`)
     } else if (state.zone.kills % 3 === 0) {
@@ -399,8 +463,26 @@ function collectDeadMonsters(state: GameState) {
     }
   }
 
-  if (state.zone.kills >= state.zone.zone * 4) {
-    advancePortal(state)
+  if (state.zone.kills >= state.zone.zone * 3) advancePortal(state)
+}
+
+function checkPetUnlocks(state: GameState, monsterId: string) {
+  for (const pet of PETS) {
+    if (pet.monsterId !== monsterId || state.petsUnlocked.includes(pet.id)) continue
+    if ((state.monsterKills[monsterId] ?? 0) >= pet.killsRequired) {
+      state.petsUnlocked.push(pet.id)
+      addLog(state, `Pet ${pet.name} desbloqueado!`)
+    }
+  }
+}
+
+function checkAchievements(state: GameState) {
+  for (const def of ACHIEVEMENT_DEFS) {
+    if (state.achievements.includes(def.id)) continue
+    if (def.check(state)) {
+      state.achievements.push(def.id)
+      addLog(state, `Conquista: ${def.name}`)
+    }
   }
 }
 
@@ -411,25 +493,26 @@ function advancePortal(state: GameState) {
     addLog(state, `Zona ${state.zone.act}-${state.zone.zone} desbloqueada.`)
     return
   }
-
   if (state.zone.act < ACTS) {
     state.zone.act += 1
     state.zone.zone = 1
     addLog(state, `Ato ${state.zone.act} desbloqueado.`)
     return
   }
-
   addLog(state, 'Ultima fronteira mantida. Continue farmando equipamentos.')
 }
 
 function grantXp(state: GameState, amount: number) {
+  const expMult = (1 + sigilBonus(state, 'exp')) * petExpMult(state)
+  const total = Math.round(amount * expMult)
   for (const hero of activeHeroes(state)) {
-    hero.xp += amount
+    hero.xp += total
     const needed = hero.level * 80
     if (hero.xp >= needed) {
       hero.xp -= needed
       hero.level += 1
-      hero.hp = HEROES[hero.id].maxHp
+      hero.hp = HEROES[hero.id].maxHp + skillHpBonus(state, hero.id)
+      hero.skillPoints += 1
       addLog(state, `${HEROES[hero.id].name} chegou ao nivel ${hero.level}.`)
     }
   }
@@ -450,16 +533,13 @@ function awardItem(state: GameState, source: string, forcedRarity?: Rarity) {
     level,
     power: Math.round((level * 3 + 4) * (1 + rarityIndex * 0.35)),
     value: Math.round((level * 7 + 12) * (1 + rarityIndex * 0.55)),
+    affix: level >= 3 ? randomAffix(state.nextItemId) : undefined,
   }
 
   state.nextItemId += 1
   state.inventory.unshift(item)
   state.inventory = state.inventory.slice(0, 60)
-  state.events.push({
-    type: 'item-drop',
-    at: state.now,
-    item,
-  })
+  state.events.push({ type: 'item-drop', at: state.now, item })
   addLog(state, `${source}: ${item.name}.`)
 }
 
@@ -481,34 +561,49 @@ function unlockProgress(state: GameState) {
     state.heroes.find((hero) => hero.id === 'sharpshot')!.unlocked = true
     addLog(state, 'Segundo heroi entrou na formacao.')
   }
-
   if (state.gold >= 220 && state.unlocks.heroSlots < 3) {
     state.unlocks.heroSlots = 3
     state.heroes.find((hero) => hero.id === 'oracle')!.unlocked = true
     addLog(state, 'Terceiro heroi entrou na formacao.')
   }
-
-  if (state.gold >= 340 && !state.unlocks.autoOpenChest) {
-    state.unlocks.autoOpenChest = true
-    addLog(state, 'Auto-bau liberado no Sigil Board.')
-  }
 }
 
 function zoneScale(zone: GameState['zone']) {
-  const difficulty = zone.difficulty === 'heroic' ? 0.55 : 0
-  return 1 + zone.zone * 0.08 + (zone.act - 1) * 0.36 + difficulty
+  const diffIndex = Object.keys(DIFFICULTY_MULTIPLIER).indexOf(zone.difficulty)
+  return 1 + zone.zone * 0.06 + (zone.act - 1) * 0.32 + diffIndex * 0.12
 }
 
 function difficultyReward(state: GameState) {
-  return state.zone.difficulty === 'heroic' ? 1.7 : 1
+  return DIFFICULTY_MULTIPLIER[state.zone.difficulty] ?? 1
 }
 
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value))
+function petGoldMult(state: GameState) {
+  return 1 + PETS.filter((p) => state.petsUnlocked.includes(p.id)).reduce((s, p) => s + p.goldBonus, 0)
 }
 
-function activeHeroes(state: GameState) {
-  return state.heroes.filter((hero) => hero.unlocked).slice(0, state.unlocks.heroSlots)
+function petExpMult(state: GameState) {
+  return 1 + PETS.filter((p) => state.petsUnlocked.includes(p.id)).reduce((s, p) => s + p.expBonus, 0)
+}
+
+function skillHpBonus(state: GameState, heroId: HeroClass) {
+  return SKILL_NODES.filter((n) => n.heroId === heroId).reduce((sum, node) => {
+    const rank = state.skillRanks[heroId]?.[node.id] ?? 0
+    return sum + (node.bonusHp ?? 0) * rank
+  }, 0)
+}
+
+export function activeHeroes(state: GameState) {
+  const unlocked = state.heroes.filter((hero) => hero.unlocked)
+  const order = state.formation.length > 0 ? state.formation : unlocked.map((h) => h.id)
+  const picked: HeroState[] = []
+  for (const id of order) {
+    const hero = unlocked.find((h) => h.id === id)
+    if (hero) picked.push(hero)
+  }
+  for (const hero of unlocked) {
+    if (!picked.includes(hero)) picked.push(hero)
+  }
+  return picked.slice(0, state.unlocks.heroSlots)
 }
 
 function getHeroAttack(state: GameState, heroId: HeroClass) {
@@ -516,14 +611,24 @@ function getHeroAttack(state: GameState, heroId: HeroClass) {
     (sum, item) => sum + (item?.slot === 'weapon' || item?.slot === 'ring' ? item.power : 0),
     0,
   )
-  return HEROES[heroId].attack + equipmentPower
+  const skillBonus = SKILL_NODES.filter((n) => n.heroId === heroId).reduce((sum, node) => {
+    const rank = state.skillRanks[heroId]?.[node.id] ?? 0
+    return sum + (node.bonusAttack ?? 0) * rank
+  }, 0)
+  const combatSigil = (state.sigilRanks['combat-1'] ?? 0) * 3
+  return HEROES[heroId].attack + equipmentPower + skillBonus + combatSigil
 }
 
 function getHeroDefense(state: GameState, heroId: HeroClass) {
-  return Object.values(state.equipped[heroId]).reduce(
+  const equip = Object.values(state.equipped[heroId]).reduce(
     (sum, item) => sum + (item && item.slot !== 'weapon' && item.slot !== 'ring' ? item.power : 0),
     0,
   )
+  const skillBonus = SKILL_NODES.filter((n) => n.heroId === heroId).reduce((sum, node) => {
+    const rank = state.skillRanks[heroId]?.[node.id] ?? 0
+    return sum + (node.bonusDefense ?? 0) * rank
+  }, 0)
+  return HEROES[heroId].defense + equip + skillBonus + (state.sigilRanks['combat-2'] ?? 0) * 2
 }
 
 function scoreItem(item: ItemDefinition) {
@@ -532,6 +637,10 @@ function scoreItem(item: ItemDefinition) {
 
 function addLog(state: GameState, message: string) {
   state.log = [message, ...state.log].slice(0, MAX_LOG_LINES)
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value))
 }
 
 function cloneState(state: GameState): GameState {

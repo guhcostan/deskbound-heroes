@@ -1,5 +1,6 @@
+import { ALL_HERO_IDS } from './content'
 import { applyOfflineProgress, createInitialState } from './engine'
-import type { GameState } from './types'
+import type { GameState, HeroClass } from './types'
 
 const SAVE_KEY = 'deskbound-heroes-save-v1'
 
@@ -25,9 +26,40 @@ export function resetGame() {
   return createInitialState()
 }
 
+export function exportSaveJson(state: GameState): string {
+  return JSON.stringify(state, null, 2)
+}
+
+export function importSaveJson(raw: string): GameState {
+  const parsed = JSON.parse(raw) as GameState
+  if (parsed.version !== 1) throw new Error('Versao de save invalida')
+  const migrated = migrateGame(parsed)
+  saveGame(migrated)
+  return applyOfflineProgress(migrated)
+}
+
 function migrateGame(state: GameState): GameState {
+  const equipped = {} as GameState['equipped']
+  for (const id of ALL_HERO_IDS) {
+    equipped[id] = state.equipped?.[id as HeroClass] ?? {}
+  }
+
+  const heroes = ALL_HERO_IDS.map((id) => {
+    const existing = state.heroes?.find((h) => h.id === id)
+    if (existing) return { ...existing, skillPoints: existing.skillPoints ?? 0 }
+    return createInitialState().heroes.find((h) => h.id === id)!
+  })
+
   return {
     ...state,
+    heroes,
+    equipped,
+    formation: state.formation?.length ? state.formation : ['guardian'],
+    skillRanks: state.skillRanks ?? {},
+    sigilRanks: state.sigilRanks ?? {},
+    monsterKills: state.monsterKills ?? {},
+    petsUnlocked: state.petsUnlocked ?? [],
+    achievements: state.achievements ?? [],
     unlocks: {
       autoOpenChest: state.unlocks?.autoOpenChest ?? false,
       offlineMinutes: state.unlocks?.offlineMinutes ?? 20,
@@ -35,7 +67,7 @@ function migrateGame(state: GameState): GameState {
     },
     zone: {
       act: state.zone?.act ?? 1,
-      zone: state.zone?.zone ?? 1,
+      zone: Math.min(state.zone?.zone ?? 1, 14),
       difficulty: state.zone?.difficulty ?? 'normal',
       kills: state.zone?.kills ?? 0,
     },

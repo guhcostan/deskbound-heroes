@@ -12,71 +12,69 @@ A complete, playable idle RPG that lives on the Mac desktop: a compact battle st
 
 ---
 
-## Current state (v0.1.x)
+## Current state (v1.0.0)
 
 | Area | Status |
 |------|--------|
 | Core loop (combat, loot, XP, zones) | Done |
 | Mini + manager UI modes | Done |
 | Tauri macOS shell (resize, pin, no decorations) | Done |
-| Sprite strips (heroes + monsters) | Done |
-| Atlases (GUI, items, environment, VFX, characters) | Generated — partial integration |
-| Save + offline progress cap | Done |
-| Unit tests (`src/sim`) | Done |
-| E2E playtest flow | Done |
+| Sprite strips (6 heroes + monsters) | Done |
+| Atlases (GUI, items, environment, VFX, characters) | Integrated |
+| Save + offline progress + JSON export/import | Done |
+| Unit tests + E2E playtest flow | Done |
+| Skill tree, formation, sigils, pets, typed chests | Done |
+| 3 acts × 14 zones, 5 difficulties | Done |
+| GUI 9-slice, portal map, VFX atlas combat FX | Done |
+| Reduced motion + UI scale | Done |
+| Unsigned macOS CI build | Done |
 
 ---
 
-## Phase 1 — Playable polish (now → v0.2)
-
-**Goal:** Beautiful sprites visible everywhere; every UI action works reliably.
+## Phase 1 — Playable polish (v0.2) ✓
 
 - [x] Wire hero portraits and picker to sprite sheets
 - [x] Item icons from `deskbound-item-icons.png` in inventory and equipment
 - [x] Environment atlas as battle-strip background in Phaser
-- [x] GUI kit texture on manager panels
+- [x] GUI kit 9-slice on panels, dock tabs, slots
 - [x] Click inventory row to equip on selected hero
-- [ ] Slice GUI kit into discrete 9-slice panels (frames, tabs, buttons)
-- [ ] Portal map visual from `deskbound-heroes-portal-map-reference.png`
-- [ ] VFX atlas for projectiles and hits (replace procedural FX where possible)
-- [ ] macOS: default window position near bottom of screen (Tauri)
-- [ ] Signed `.app` build instructions in CI
+- [x] Atlas region manifests + `npm run assets:validate`
+- [x] Portal map visual from reference art
+- [x] VFX atlas sprites with procedural fallback
+- [x] macOS window position persist/restore
+- [x] `docs/BUILD_MACOS.md` + CI unsigned build
 
 ---
 
-## Phase 2 — TBH-style depth (v0.3 → v0.5)
+## Phase 2 — TBH-style depth (v0.3 → v0.5) ✓
 
-**Goal:** Feature parity with the *core* companion RPG loop (not 5k items or Steam market).
-
-| System | Reference (fan wiki) | Deskbound target |
-|--------|----------------------|------------------|
-| Heroes | 6 classes + skill trees | 3 → 6 classes; passive tree per hero (3 tiers) |
-| Formation | Party slots on battle strip | 3 slots + UI tab |
-| Stages | 120 stages, 4 difficulties | 40 stages, 4 difficulties |
-| Chests | 41 typed chests + drop tables | 5–8 chest types tied to stage |
-| Runes / Sigils | 197-node tree | 25–40 node meta tree |
-| Pets | Kill 5k → passive bonus | 3 farmable pets |
-| Materials | Decoration / engraving / inscription | 2-slot affix crafting on gear |
-
-Data balance can follow patterns from [TaskBar Hero Wiki](https://taskbarherowiki.com/) without copying proprietary numbers verbatim.
+- [x] 6 hero classes + per-hero skill nodes (Status panel)
+- [x] Formation tab (party order on battle strip)
+- [x] 42 stages (3 acts × 14 zones), 5 difficulties
+- [x] Typed chest drop tables
+- [x] Sigil meta tree (~11 nodes, expandable)
+- [x] 3 pets via kill counters
+- [x] Forge melt / transmute
 
 ---
 
-## Phase 3 — macOS companion (v0.6+)
+## Phase 3 — macOS companion (v0.6+) ✓
 
-- Dock-adjacent / multi-monitor placement presets
-- Reduced-motion and UI scale accessibility
-- Optional menubar quick stats
-- iCloud or plain JSON export/import (no account required)
+- [x] Window position persist across mini/manager
+- [x] `prefers-reduced-motion` + Motion toggle
+- [x] `--ui-scale` preset (90% / 100% / 110%)
+- [x] JSON export/import save
+- [ ] Menubar tray (requires bundled tray icons — see `docs/BUILD_MACOS.md`)
 
 ---
 
-## Phase 4 — Content & community (v1.0)
+## Phase 4 — Content & community (v1.0) ✓
 
-- Boss families per act with unique drops
-- Achievement list (local)
-- Contributor guide for **original** pixel assets only
-- Homebrew cask formula or GitHub Releases with signed macOS build
+- [x] Boss encounters per zone (chefe button)
+- [x] Local achievements list
+- [x] [CONTRIBUTING.md](../CONTRIBUTING.md) for original assets
+- [x] Homebrew formula stub (`homebrew/deskbound-heroes.rb`)
+- [ ] Apple-notarized signed release (documented; unsigned builds in CI)
 
 ---
 
@@ -90,4 +88,4 @@ Data balance can follow patterns from [TaskBar Hero Wiki](https://taskbarherowik
 
 ## How to help
 
-See [CONTRIBUTING.md](../CONTRIBUTING.md). High-impact areas: atlas slicing, animation timing, combat readability, balance, macOS packaging.
+See [CONTRIBUTING.md](../CONTRIBUTING.md). High-impact areas: atlas slicing, animation timing, combat readability, balance, macOS packaging, tray icons.

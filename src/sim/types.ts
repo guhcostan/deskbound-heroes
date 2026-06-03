@@ -1,4 +1,12 @@
-export type HeroClass = 'guardian' | 'sharpshot' | 'oracle'
+import type { Difficulty } from './constants'
+
+export type HeroClass =
+  | 'guardian'
+  | 'sharpshot'
+  | 'oracle'
+  | 'brawler'
+  | 'mystic'
+  | 'sentinel'
 
 export type Rarity =
   | 'common'
@@ -36,6 +44,18 @@ export interface HeroState {
   skillCooldown: number
   attackTimer: number
   unlocked: boolean
+  skillPoints: number
+}
+
+export interface SkillNodeDefinition {
+  id: string
+  heroId: HeroClass
+  name: string
+  tier: number
+  maxPoints: number
+  bonusAttack?: number
+  bonusDefense?: number
+  bonusHp?: number
 }
 
 export interface MonsterDefinition {
@@ -102,12 +122,13 @@ export interface ItemDefinition {
   level: number
   power: number
   value: number
+  affix?: string
 }
 
 export interface ZoneState {
   act: number
   zone: number
-  difficulty: 'normal' | 'heroic'
+  difficulty: Difficulty
   kills: number
 }
 
@@ -115,6 +136,33 @@ export interface UnlocksState {
   autoOpenChest: boolean
   offlineMinutes: number
   heroSlots: number
+}
+
+export interface ChestDefinition {
+  id: string
+  name: string
+  minAct: number
+  minZone: number
+  weights: Partial<Record<Rarity, number>>
+}
+
+export interface PetDefinition {
+  id: string
+  name: string
+  monsterId: string
+  killsRequired: number
+  goldBonus: number
+  expBonus: number
+  chestBonus: number
+}
+
+export interface SigilNodeDefinition {
+  id: string
+  category: 'gold' | 'exp' | 'chest' | 'combat' | 'hero' | 'offline'
+  name: string
+  description: string
+  maxLevel: number
+  baseCost: number
 }
 
 export interface GameState {
@@ -129,6 +177,12 @@ export interface GameState {
   equipped: Record<HeroClass, Partial<Record<Slot, ItemDefinition>>>
   zone: ZoneState
   unlocks: UnlocksState
+  formation: HeroClass[]
+  skillRanks: Partial<Record<HeroClass, Partial<Record<string, number>>>>
+  sigilRanks: Partial<Record<string, number>>
+  monsterKills: Partial<Record<string, number>>
+  petsUnlocked: string[]
+  achievements: string[]
   events: CombatEvent[]
   log: string[]
 }

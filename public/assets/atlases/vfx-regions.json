@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "atlas": "/assets/atlases/deskbound-vfx-atlas.png",
+  "size": [1536, 1024],
+  "cell": 64,
+  "regions": {
+    "slash": { "col": 0, "row": 0, "frames": 4 },
+    "arrow": { "col": 1, "row": 0, "frames": 4 },
+    "orb": { "col": 2, "row": 0, "frames": 4 },
+    "heal": { "col": 3, "row": 0, "frames": 4 },
+    "claw": { "col": 4, "row": 0, "frames": 4 },
+    "poof": { "col": 5, "row": 0, "frames": 4 },
+    "hit-spark": { "col": 0, "row": 1, "frames": 3 },
+    "drop-glow": { "col": 1, "row": 1, "frames": 4 }
+  }
+}

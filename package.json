@@ -1,7 +1,7 @@
 {
   "name": "deskbound-heroes",
   "private": false,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Open source compact idle RPG for macOS.",
   "license": "MIT",
   "type": "module",
@@ -9,10 +9,13 @@
     "dev": "vite --host 127.0.0.1 --port 1420",
     "build": "tsc && vite build",
     "assets:cut": "node scripts/cut-animation-sheet.mjs",
+    "assets:heroes": "node scripts/bootstrap-extra-heroes.mjs",
+    "assets:validate": "node scripts/validate-assets.mjs",
     "assets:contact": "node scripts/make-generated-contact-sheet.mjs public/assets/atlases output/playtest/final-asset-atlases-contact.png",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test tests/desktop-companion.e2e.js --reporter=line",
+    "test:ci": "npm run assets:validate && npm run test && npm run build",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },

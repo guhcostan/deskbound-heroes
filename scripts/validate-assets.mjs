@@ -1,0 +1,77 @@
+import { access, readFile } from 'node:fs/promises'
+import path from 'node:path'
+
+const root = process.cwd()
+
+function toPublicPath(url) {
+  if (!url) return ''
+  const clean = url.replace(/^\//, '')
+  return clean.startsWith('public/') ? clean : `public/${clean}`
+}
+
+const requiredPng = [
+  'public/assets/sprites/brawler-idle.png',
+  'public/assets/atlases/deskbound-gui-kit.png',
+  'public/assets/atlases/deskbound-item-icons.png',
+  'public/assets/atlases/deskbound-environment-atlas.png',
+  'public/assets/atlases/deskbound-vfx-atlas.png',
+  'public/assets/atlases/deskbound-character-atlas.png',
+  'public/assets/sprites/manifest.json',
+]
+
+const regionManifests = [
+  'public/assets/atlases/gui-regions.json',
+  'public/assets/atlases/vfx-regions.json',
+  'public/assets/atlases/environment-regions.json',
+]
+
+async function exists(file) {
+  try {
+    await access(path.join(root, file))
+    return true
+  } catch {
+    return false
+  }
+}
+
+let failed = false
+
+for (const file of requiredPng) {
+  if (!(await exists(file))) {
+    console.error(`Missing: ${file}`)
+    failed = true
+  }
+}
+
+for (const file of regionManifests) {
+  if (!(await exists(file))) {
+    console.error(`Missing manifest: ${file}`)
+    failed = true
+    continue
+  }
+  const json = JSON.parse(await readFile(path.join(root, file), 'utf8'))
+  const atlasPath = toPublicPath(json.atlas)
+  if (atlasPath && !(await exists(atlasPath))) {
+    console.error(`${file} references missing atlas: ${atlasPath}`)
+    failed = true
+  }
+}
+
+const spriteManifest = JSON.parse(
+  await readFile(path.join(root, 'public/assets/sprites/manifest.json'), 'utf8'),
+)
+for (const [actor, anims] of Object.entries(spriteManifest.actors ?? {})) {
+  for (const [, meta] of Object.entries(anims)) {
+    const spritePath = toPublicPath(meta.file)
+    if (spritePath && !(await exists(spritePath))) {
+      console.error(`Sprite missing for ${actor}: ${spritePath}`)
+      failed = true
+    }
+  }
+}
+
+if (failed) {
+  process.exit(1)
+}
+
+console.log('Asset validation passed.')

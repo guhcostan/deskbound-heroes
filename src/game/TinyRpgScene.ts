@@ -1,7 +1,8 @@
 import Phaser from 'phaser'
-import { ASSETS } from '../assets/catalog'
+import { ASSETS, environmentForAct, vfxRegion } from '../assets/catalog'
 import { HEROES, RARITY_COLORS } from '../sim/content'
-import type { CombatEvent, GameState, HeroState, MonsterState } from '../sim/types'
+import { activeHeroes } from '../sim/engine'
+import type { CombatEvent, GameState, HeroClass, HeroState, MonsterState } from '../sim/types'
 
 type VisualFx =
   | {
@@ -32,6 +33,13 @@ export class TinyRpgScene extends Phaser.Scene {
   private readonly lastMonsterHp = new Map<string, number>()
   private readonly seenEvents = new Set<string>()
   private readonly effects: VisualFx[] = []
+  private readonly vfxSpritePool = new Map<string, Phaser.GameObjects.Sprite>()
+  private battleBg?: Phaser.GameObjects.Image
+  private chestGlow?: Phaser.GameObjects.Sprite
+  private lastAct = 0
+  private reducedMotion = false
+
+  private static readonly VFX_COLUMNS = 24
 
   constructor(getState: () => GameState) {
     super('tiny-rpg')
@@ -52,14 +60,21 @@ export class TinyRpgScene extends Phaser.Scene {
     this.load.spritesheet('boar-charge', '/assets/sprites/boar-charge.png', frameConfig)
     this.load.spritesheet('goblin-idle', '/assets/sprites/goblin-idle.png', frameConfig)
     this.load.spritesheet('goblin-slash', '/assets/sprites/goblin-slash.png', frameConfig)
+    this.load.spritesheet('brawler-idle', '/assets/sprites/brawler-idle.png', frameConfig)
+    this.load.spritesheet('brawler-attack', '/assets/sprites/brawler-attack.png', frameConfig)
+    this.load.spritesheet('mystic-idle', '/assets/sprites/mystic-idle.png', frameConfig)
+    this.load.spritesheet('mystic-cast', '/assets/sprites/mystic-cast.png', frameConfig)
+    this.load.spritesheet('sentinel-idle', '/assets/sprites/sentinel-idle.png', frameConfig)
+    this.load.spritesheet('sentinel-attack', '/assets/sprites/sentinel-attack.png', frameConfig)
     this.load.image('battle-environment', ASSETS.atlases.environment)
+    this.load.spritesheet('vfx-atlas', ASSETS.atlases.vfx, { frameWidth: 64, frameHeight: 64 })
   }
 
   create() {
+    this.reducedMotion = document.documentElement.classList.contains('reduced-motion')
     this.cameras.main.setBackgroundColor('#162b2c')
-    const bg = this.add.image(360, 90, 'battle-environment').setDepth(0)
-    bg.setCrop(0, 0, 1536, 280)
-    bg.setDisplaySize(720, 180)
+    this.battleBg = this.add.image(360, 90, 'battle-environment').setDepth(0)
+    this.applyActBackground(1)
     this.worldLayer = this.add.graphics().setDepth(1)
     this.createSpriteAnimations()
   }
@@ -69,17 +84,24 @@ export class TinyRpgScene extends Phaser.Scene {
     this.drawWorld(this.getState())
   }
 
+  private applyActBackground(act: number) {
+    if (!this.battleBg) return
+    const region = environmentForAct(act)
+    this.battleBg.setCrop(region.x, region.y, region.w, region.h)
+    this.battleBg.setDisplaySize(720, 180)
+    this.lastAct = act
+  }
+
   private drawWorld(state: GameState) {
     const layer = this.worldLayer!
+    if (state.zone.act !== this.lastAct) this.applyActBackground(state.zone.act)
     this.syncEvents(state)
     this.trackHitFlashes(state)
     layer.clear()
     this.drawBackground(layer)
     this.hideActorSprites()
 
-    state.heroes
-      .filter((hero) => hero.unlocked)
-      .forEach((hero, index) => this.drawHero(layer, hero, 214 + index * 42, 462))
+    activeHeroes(state).forEach((hero, index) => this.drawHero(layer, hero, 214 + index * 36, 462))
 
     state.monsters.forEach((monster, index) => this.drawMonster(layer, monster, 462 + index * 48))
     this.drawEffects(layer)
@@ -104,10 +126,13 @@ export class TinyRpgScene extends Phaser.Scene {
     targetX: number,
   ) {
     const definition = HEROES[hero.id]
-    const colors = {
+    const colors: Record<HeroClass, number> = {
       guardian: 0xd84747,
       sharpshot: 0xe8bd54,
       oracle: 0x9168e8,
+      brawler: 0xc24142,
+      mystic: 0x8360d4,
+      sentinel: 0xe0a447,
     }
     const now = this.time.now
     const attackPulse = recentPulse(definition.attackSpeed, hero.attackTimer, 0.22)
@@ -193,12 +218,26 @@ export class TinyRpgScene extends Phaser.Scene {
   }
 
   private drawChest(layer: Phaser.GameObjects.Graphics, x: number, progress: number) {
-    layer.fillStyle(0x251b16, 1)
-    layer.fillRect(x - 13, 108, 26, 25)
-    layer.fillStyle(0x9b5c2a, 1)
-    layer.fillRect(x - 11, 111, 22, 20)
-    layer.fillStyle(0xe0b84d, 1)
-    layer.fillRect(x - 2, 111, 4, 20)
+    const useAtlas = this.textures.exists('vfx-atlas') && !this.reducedMotion
+    if (useAtlas) {
+      if (!this.chestGlow) {
+        this.chestGlow = this.add.sprite(x, 118, 'vfx-atlas', this.vfxAtlasFrame('drop-glow', 0)).setDepth(18)
+      }
+      const frame = Math.min(3, Math.floor(progress * 4))
+      this.chestGlow.setPosition(x, 118)
+      this.chestGlow.setFrame(this.vfxAtlasFrame('drop-glow', frame))
+      this.chestGlow.setAlpha(0.55 + progress * 0.35)
+      this.chestGlow.setVisible(true)
+    } else {
+      this.chestGlow?.setVisible(false)
+      layer.fillStyle(0x251b16, 1)
+      layer.fillRect(x - 13, 108, 26, 25)
+      layer.fillStyle(0x9b5c2a, 1)
+      layer.fillRect(x - 11, 111, 22, 20)
+      layer.fillStyle(0xe0b84d, 1)
+      layer.fillRect(x - 2, 111, 4, 20)
+    }
+
     layer.fillStyle(0x1f1714, 1)
     layer.fillRect(x - 18, 102, 36, 5)
     layer.fillStyle(0x58f2c4, 1)
@@ -266,14 +305,14 @@ export class TinyRpgScene extends Phaser.Scene {
     attackPulse: number,
     skillPulse: number,
   ) {
-    const animationKey =
-      hero.id === 'oracle'
-        ? attackPulse > 0 || skillPulse > 0
-          ? 'oracle-cast'
-          : 'oracle-idle'
-        : attackPulse > 0
-          ? `${hero.id}-attack`
-          : `${hero.id}-idle`
+    const casterIds = new Set(['oracle', 'mystic'])
+    const animationKey = casterIds.has(hero.id)
+      ? attackPulse > 0 || skillPulse > 0
+        ? `${hero.id === 'mystic' ? 'mystic' : 'oracle'}-cast`
+        : `${hero.id}-idle`
+      : attackPulse > 0
+        ? `${hero.id}-attack`
+        : `${hero.id}-idle`
 
     if (!this.textures.exists(animationKey)) return false
 
@@ -334,6 +373,12 @@ export class TinyRpgScene extends Phaser.Scene {
       ['boar-charge', 10],
       ['goblin-idle', 5],
       ['goblin-slash', 10],
+      ['brawler-idle', 5],
+      ['brawler-attack', 10],
+      ['mystic-idle', 5],
+      ['mystic-cast', 9],
+      ['sentinel-idle', 5],
+      ['sentinel-attack', 10],
     ] as const
 
     definitions.forEach(([key, frameRate]) => {
@@ -474,8 +519,34 @@ export class TinyRpgScene extends Phaser.Scene {
     })
   }
 
+  private vfxAtlasFrame(regionId: string, frameIndex: number) {
+    const region = vfxRegion(regionId)
+    if (!region) return 0
+    const frame = Math.min(Math.max(0, frameIndex), region.frames - 1)
+    return region.row * TinyRpgScene.VFX_COLUMNS + region.col * region.frames + frame
+  }
+
+  private vfxRegionForKind(kind: VisualFx['kind']) {
+    const map: Record<VisualFx['kind'], string> = {
+      arrow: 'arrow',
+      orb: 'orb',
+      slash: 'slash',
+      claw: 'claw',
+      heal: 'heal',
+      poof: 'poof',
+      drop: 'drop-glow',
+    }
+    return map[kind]
+  }
+
   private drawEffects(layer: Phaser.GameObjects.Graphics) {
+    if (this.reducedMotion) {
+      this.vfxSpritePool.forEach((sprite) => sprite.setVisible(false))
+      return
+    }
     const now = this.time.now
+    const activeIds = new Set<string>()
+    const atlasReady = this.textures.exists('vfx-atlas')
 
     for (let index = this.effects.length - 1; index >= 0; index -= 1) {
       const effect = this.effects[index]!
@@ -487,6 +558,27 @@ export class TinyRpgScene extends Phaser.Scene {
       }
 
       const alpha = 1 - progress
+      const regionId = this.vfxRegionForKind(effect.kind)
+      if (atlasReady && regionId) {
+        activeIds.add(effect.id)
+        let sprite = this.vfxSpritePool.get(effect.id)
+        if (!sprite) {
+          sprite = this.add.sprite(0, 0, 'vfx-atlas', 0).setDepth(22).setBlendMode(Phaser.BlendModes.ADD)
+          this.vfxSpritePool.set(effect.id, sprite)
+        }
+        const frames = vfxRegion(regionId)?.frames ?? 4
+        sprite.setFrame(this.vfxAtlasFrame(regionId, Math.floor(progress * frames)))
+        sprite.setAlpha(alpha)
+        sprite.setVisible(true)
+        if (effect.kind === 'arrow' || effect.kind === 'orb') {
+          const x = Phaser.Math.Linear(effect.from.x, effect.to.x, easeOutQuad(progress))
+          const y = Phaser.Math.Linear(effect.from.y, effect.to.y, easeOutQuad(progress))
+          sprite.setPosition(x, y)
+        } else if ('at' in effect) {
+          sprite.setPosition(effect.at.x, effect.at.y)
+        }
+        continue
+      }
       if (effect.kind === 'arrow' || effect.kind === 'orb') {
         const x = Phaser.Math.Linear(effect.from.x, effect.to.x, easeOutQuad(progress))
         const y = Phaser.Math.Linear(effect.from.y, effect.to.y, easeOutQuad(progress))
@@ -538,6 +630,14 @@ export class TinyRpgScene extends Phaser.Scene {
         layer.fillRect(effect.at.x - 4, effect.at.y - 4 - progress * 20, 8, 8)
       }
     }
+
+    for (const [id, sprite] of this.vfxSpritePool) {
+      if (!activeIds.has(id)) {
+        sprite.setVisible(false)
+        this.vfxSpritePool.delete(id)
+        sprite.destroy()
+      }
+    }
   }
 }
 
@@ -562,9 +662,9 @@ function getMonsterActorKey(id: string) {
 
 function getHeroPositions(state: GameState) {
   const map = new Map<HeroState['id'], Phaser.Math.Vector2>()
-  state.heroes
-    .filter((hero) => hero.unlocked)
-    .forEach((hero, index) => map.set(hero.id, new Phaser.Math.Vector2(214 + index * 42, 126)))
+  activeHeroes(state).forEach((hero, index) =>
+    map.set(hero.id, new Phaser.Math.Vector2(214 + index * 36, 126)),
+  )
   return map
 }
 

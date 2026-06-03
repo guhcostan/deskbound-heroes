@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "atlas": "/assets/atlases/deskbound-environment-atlas.png",
+  "size": [1536, 1024],
+  "stripHeight": 280,
+  "acts": {
+    "1": { "x": 0, "y": 0, "w": 1536, "h": 280 },
+    "2": { "x": 0, "y": 280, "w": 1536, "h": 280 },
+    "3": { "x": 0, "y": 560, "w": 1536, "h": 280 }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "atlas": "/assets/atlases/deskbound-gui-kit.png",
+  "size": [1536, 1024],
+  "regions": {
+    "panel-frame": { "x": 40, "y": 40, "w": 256, "h": 256, "slice": [24, 24, 24, 24] },
+    "title-bar": { "x": 320, "y": 48, "w": 192, "h": 48, "slice": [16, 12, 16, 12] },
+    "dock-tab": { "x": 48, "y": 320, "w": 96, "h": 40, "slice": [12, 10, 12, 10] },
+    "button": { "x": 160, "y": 320, "w": 80, "h": 32, "slice": [10, 8, 10, 8] },
+    "slot": { "x": 256, "y": 320, "w": 64, "h": 64, "slice": [8, 8, 8, 8] }
+  }
+}

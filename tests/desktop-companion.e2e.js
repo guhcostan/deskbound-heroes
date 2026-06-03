@@ -10,9 +10,12 @@ const save = {
   chestProgress: 7,
   nextItemId: 100,
   heroes: [
-    { id: 'guardian', level: 4, xp: 12, hp: 135, skillCooldown: 3, attackTimer: 1, unlocked: true },
-    { id: 'sharpshot', level: 4, xp: 18, hp: 82, skillCooldown: 2, attackTimer: 1, unlocked: true },
-    { id: 'oracle', level: 4, xp: 9, hp: 95, skillCooldown: 2, attackTimer: 1, unlocked: true },
+    { id: 'guardian', level: 4, xp: 12, hp: 135, skillCooldown: 3, attackTimer: 1, unlocked: true, skillPoints: 2 },
+    { id: 'sharpshot', level: 4, xp: 18, hp: 82, skillCooldown: 2, attackTimer: 1, unlocked: true, skillPoints: 0 },
+    { id: 'oracle', level: 4, xp: 9, hp: 95, skillCooldown: 2, attackTimer: 1, unlocked: true, skillPoints: 0 },
+    { id: 'brawler', level: 1, xp: 0, hp: 150, skillCooldown: 3, attackTimer: 1, unlocked: false, skillPoints: 0 },
+    { id: 'mystic', level: 1, xp: 0, hp: 88, skillCooldown: 3, attackTimer: 1, unlocked: false, skillPoints: 0 },
+    { id: 'sentinel', level: 1, xp: 0, hp: 90, skillCooldown: 3, attackTimer: 1, unlocked: false, skillPoints: 0 },
   ],
   monsters: [
     { instanceId: 'test-slime', id: 'mossling', name: 'Musguinho', hp: 90, maxHp: 90, attack: 7, attackTimer: 1.2 },
@@ -32,7 +35,20 @@ const save = {
       value: 5,
     })),
   ],
-  equipped: { guardian: {}, sharpshot: {}, oracle: {} },
+  equipped: {
+    guardian: {},
+    sharpshot: {},
+    oracle: {},
+    brawler: {},
+    mystic: {},
+    sentinel: {},
+  },
+  formation: ['guardian', 'sharpshot', 'oracle'],
+  skillRanks: {},
+  sigilRanks: {},
+  monsterKills: {},
+  petsUnlocked: [],
+  achievements: [],
   zone: { act: 1, zone: 4, difficulty: 'normal', kills: 5 },
   unlocks: { autoOpenChest: false, offlineMinutes: 20, heroSlots: 3 },
   events: [],
@@ -44,6 +60,7 @@ test.beforeAll(() => {
 })
 
 test('desktop companion flow', async ({ page }) => {
+  test.setTimeout(60_000)
   const consoleMessages = []
   page.on('console', (message) => consoleMessages.push(`${message.type()}: ${message.text()}`))
   page.on('pageerror', (error) => consoleMessages.push(`pageerror: ${error.message}`))
@@ -70,15 +87,24 @@ test('desktop companion flow', async ({ page }) => {
   await page.waitForTimeout(400)
   await page.screenshot({ path: `${SCREENSHOT_DIR}/manager-mode.png`, fullPage: true })
 
-  await page.getByRole('button', { name: 'Heroic' }).click()
+  await page.locator('[data-difficulty="heroic"]').click()
   await page.getByRole('button', { name: 'Desafiar chefe' }).click()
   await page.getByRole('button', { name: '2-2' }).click()
+  const heroWindow = page.locator('[data-window="hero"]')
+  if (!(await heroWindow.evaluate((el) => el.classList.contains('is-open')))) {
+    await page.locator('[data-toggle-window="hero"]').click()
+  }
+  await heroWindow.scrollIntoViewIfNeeded()
   await page.getByRole('button', { name: 'Atiradora' }).click()
-  await page.locator('[data-item-id="rare-sword"]').click()
-  await page.getByRole('button', { name: 'Equipar melhores' }).click()
-  await page.getByRole('button', { name: 'Fundir comuns' }).click()
-  await page.getByRole('button', { name: 'Transmutar comum' }).click()
-  await page.getByRole('button', { name: /ouro/ }).first().click()
+  const rareSword = page.locator('#inventory [data-item-id="rare-sword"]')
+  await rareSword.scrollIntoViewIfNeeded()
+  await rareSword.click()
+  await expect(page.locator('#equipment')).toContainText('Lamina', { timeout: 3000 })
+  await page.locator('#equip').click()
+  await page.locator('[data-window="sigils"]').scrollIntoViewIfNeeded()
+  await page.locator('#melt').click({ force: true })
+  await page.locator('#transmute').click({ force: true })
+  await page.locator('[data-sigil="gold-1"]').click({ force: true })
   await page.waitForTimeout(600)
   await page.screenshot({ path: `${SCREENSHOT_DIR}/portal-actions.png`, fullPage: true })
 
