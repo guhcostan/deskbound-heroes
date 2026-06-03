@@ -40,6 +40,7 @@ Optional donations are welcome through Ko-fi: <https://ko-fi.com/guhcostan>
 - Pure simulation module for combat, loot, equipment, crafting, unlocks, save, and offline progress.
 - Generated art-direction atlas and animation reference sheet stored in `public/assets/generated/`.
 - Reproducible sprite-cutting pipeline that turns the generated animation sheet into transparent Phaser sprite strips.
+- Full generated asset drop for GUI, item icons, environment tiles, VFX, and additional character/monster atlas under `public/assets/atlases/`.
 
 The generated references are:
 
@@ -54,10 +55,28 @@ The current playable sprite strips are generated into:
 public/assets/sprites/
 ```
 
+The current full asset atlases are:
+
+```text
+public/assets/atlases/deskbound-gui-kit.png
+public/assets/atlases/deskbound-item-icons.png
+public/assets/atlases/deskbound-environment-atlas.png
+public/assets/atlases/deskbound-vfx-atlas.png
+public/assets/atlases/deskbound-character-atlas.png
+```
+
+See `docs/ASSETS.md` for the generation and transparency workflow.
+
 Regenerate sprite strips from the current animation reference sheet:
 
 ```bash
 npm run assets:cut
+```
+
+Generate a local contact sheet for atlas QA:
+
+```bash
+npm run assets:contact
 ```
 
 ## Roadmap

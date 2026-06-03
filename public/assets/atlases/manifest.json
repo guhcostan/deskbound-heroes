@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "generatedAt": "2026-06-03",
+  "policy": "Original AI-generated assets for Deskbound Heroes. Do not copy commercial game assets.",
+  "atlases": [
+    {
+      "id": "gui-kit",
+      "path": "/assets/atlases/deskbound-gui-kit.png",
+      "rawPath": "/assets/generated/raw/deskbound-gui-kit-raw.png",
+      "size": [1536, 1024],
+      "purpose": "Window frames, bars, buttons, slots, dock controls, tabs, counters, and UI ornaments."
+    },
+    {
+      "id": "item-icons",
+      "path": "/assets/atlases/deskbound-item-icons.png",
+      "rawPath": "/assets/generated/raw/deskbound-item-icons-raw.png",
+      "size": [1254, 1254],
+      "purpose": "Equipment, loot, materials, keys, gems, chests, coins, and upgrade icons."
+    },
+    {
+      "id": "environment",
+      "path": "/assets/atlases/deskbound-environment-atlas.png",
+      "rawPath": "/assets/generated/raw/deskbound-environment-atlas-raw.png",
+      "size": [1536, 1024],
+      "purpose": "Battle-strip parallax backgrounds, ground tiles, props, portals, chests, and stage markers."
+    },
+    {
+      "id": "vfx",
+      "path": "/assets/atlases/deskbound-vfx-atlas.png",
+      "rawPath": "/assets/generated/raw/deskbound-vfx-atlas-raw.png",
+      "size": [1536, 1024],
+      "purpose": "Projectiles, slashes, hit sparks, healing pulses, portal rings, drops, level-up, and rarity glows."
+    },
+    {
+      "id": "characters",
+      "path": "/assets/atlases/deskbound-character-atlas.png",
+      "rawPath": "/assets/generated/raw/deskbound-character-atlas-raw.png",
+      "size": [1536, 1024],
+      "purpose": "Additional hero, monster, and boss animation rows for future sprite cutting."
+    }
+  ]
+}

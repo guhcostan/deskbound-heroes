@@ -9,12 +9,15 @@
     "dev": "vite --host 127.0.0.1 --port 1420",
     "build": "tsc && vite build",
     "assets:cut": "node scripts/cut-animation-sheet.mjs",
+    "assets:contact": "node scripts/make-generated-contact-sheet.mjs public/assets/atlases output/playtest/final-asset-atlases-contact.png",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:e2e": "playwright test tests/desktop-companion.e2e.js --reporter=line",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"
   },
   "devDependencies": {
+    "@playwright/test": "^1.60.0",
     "@tauri-apps/cli": "^2.11.2",
     "jsdom": "^29.1.1",
     "sharp": "^0.34.5",
