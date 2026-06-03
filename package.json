@@ -1,0 +1,27 @@
+{
+  "name": "deskbound-heroes",
+  "private": false,
+  "version": "0.1.0",
+  "description": "Open source compact idle RPG for macOS.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 1420",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.2",
+    "jsdom": "^29.1.1",
+    "typescript": "~6.0.2",
+    "vite": "^8.0.12",
+    "vitest": "^4.1.8"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.11.0",
+    "phaser": "^4.1.0"
+  }
+}

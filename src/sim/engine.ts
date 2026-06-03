@@ -1,0 +1,383 @@
+import { HEROES, ITEM_NAMES, MONSTERS, RARITIES } from './content'
+import { createRng, pick } from './rng'
+import type {
+  GameState,
+  HeroClass,
+  HeroState,
+  ItemDefinition,
+  MonsterState,
+  Rarity,
+  Slot,
+} from './types'
+
+const SAVE_VERSION = 1
+const MAX_LOG_LINES = 7
+const SLOTS: Slot[] = ['weapon', 'helm', 'armor', 'boots', 'charm', 'ring']
+
+export function createInitialState(now = Date.now()): GameState {
+  const heroes: HeroState[] = [
+    createHero('guardian', true),
+    createHero('sharpshot', false),
+    createHero('oracle', false),
+  ]
+
+  return {
+    version: SAVE_VERSION,
+    now,
+    gold: 0,
+    chestProgress: 0,
+    nextItemId: 1,
+    heroes,
+    monsters: [createMonster(0, 1)],
+    inventory: [],
+    equipped: {
+      guardian: {},
+      sharpshot: {},
+      oracle: {},
+    },
+    zone: {
+      act: 1,
+      zone: 1,
+      difficulty: 'normal',
+      kills: 0,
+    },
+    unlocks: {
+      autoOpenChest: false,
+      offlineMinutes: 20,
+      heroSlots: 1,
+    },
+    events: [],
+    log: ['A patrulha começou no canto da sua mesa.'],
+  }
+}
+
+export function tick(state: GameState, deltaMs: number): GameState {
+  const next = cloneState(state)
+  next.events = []
+  const dt = Math.min(deltaMs, 5000) / 1000
+  next.now += deltaMs
+  next.chestProgress += dt * (next.unlocks.autoOpenChest ? 1.35 : 0.85)
+
+  ensureMonsters(next)
+  updateHeroes(next, dt)
+  updateMonsters(next, dt)
+  collectDeadMonsters(next)
+
+  if (next.chestProgress >= 12) {
+    next.chestProgress = 0
+    awardItem(next, 'Baú aberto')
+  }
+
+  unlockProgress(next)
+  return next
+}
+
+export function applyOfflineProgress(state: GameState, now = Date.now()): GameState {
+  const elapsedMs = Math.max(0, now - state.now)
+  const cappedMs = Math.min(elapsedMs, state.unlocks.offlineMinutes * 60_000)
+  const steps = Math.floor(cappedMs / 2000)
+  let next = { ...state, now: state.now }
+
+  for (let index = 0; index < steps; index += 1) {
+    next = tick(next, 2000)
+  }
+
+  next.now = now
+  if (steps > 0) {
+    addLog(next, `Retorno offline: ${Math.round(cappedMs / 60000)} min convertidos.`)
+  }
+
+  return next
+}
+
+export function equipBestItems(state: GameState, heroId: HeroClass): GameState {
+  const next = cloneState(state)
+  const heroEquipment = next.equipped[heroId]
+
+  for (const slot of SLOTS) {
+    const current = heroEquipment[slot]
+    const best = next.inventory
+      .filter((item) => item.slot === slot)
+      .sort((a, b) => scoreItem(b) - scoreItem(a))[0]
+
+    if (best && (!current || scoreItem(best) > scoreItem(current))) {
+      heroEquipment[slot] = best
+      next.inventory = next.inventory.filter((item) => item.id !== best.id)
+      if (current) {
+        next.inventory.push(current)
+      }
+      addLog(next, `${best.name} equipado em ${HEROES[heroId].name}.`)
+    }
+  }
+
+  return next
+}
+
+export function meltLowRarity(state: GameState): GameState {
+  const next = cloneState(state)
+  const keep = new Set<Rarity>(['epic', 'mythic', 'relic', 'astral', 'cosmic'])
+  const melted = next.inventory.filter((item) => !keep.has(item.rarity))
+  next.inventory = next.inventory.filter((item) => keep.has(item.rarity))
+  const value = melted.reduce((sum, item) => sum + item.value, 0)
+  next.gold += value
+
+  if (melted.length > 0) {
+    addLog(next, `${melted.length} itens fundidos por ${value} ouro.`)
+  }
+
+  return next
+}
+
+export function transmuteRarity(state: GameState, rarity: Rarity): GameState {
+  const next = cloneState(state)
+  const index = RARITIES.indexOf(rarity)
+  const targets = next.inventory.filter((item) => item.rarity === rarity)
+
+  if (index < 0 || index >= RARITIES.length - 1 || targets.length < 9) {
+    addLog(next, 'Transmutacao precisa de 9 itens da mesma raridade.')
+    return next
+  }
+
+  const consumed = targets.slice(0, 9)
+  next.inventory = next.inventory.filter((item) => !consumed.some((used) => used.id === item.id))
+  awardItem(next, 'Transmutacao', RARITIES[index + 1])
+  return next
+}
+
+function createHero(id: HeroClass, unlocked: boolean): HeroState {
+  const definition = HEROES[id]
+  return {
+    id,
+    level: 1,
+    xp: 0,
+    hp: definition.maxHp,
+    skillCooldown: definition.skill.cooldown,
+    attackTimer: definition.attackSpeed,
+    unlocked,
+  }
+}
+
+function createMonster(seedOffset: number, zone: number): MonsterState {
+  const random = createRng(Date.now() + seedOffset)
+  const definition = pick(MONSTERS, random)
+  const scale = 1 + zone * 0.08
+
+  return {
+    instanceId: `monster-${Date.now()}-${seedOffset}-${Math.floor(random() * 100000)}`,
+    id: definition.id,
+    name: definition.name,
+    hp: Math.round(definition.maxHp * scale),
+    maxHp: Math.round(definition.maxHp * scale),
+    attack: Math.round(definition.attack * scale),
+    attackTimer: 1.8,
+  }
+}
+
+function ensureMonsters(state: GameState) {
+  while (state.monsters.length < Math.min(2, state.zone.zone)) {
+    state.monsters.push(createMonster(state.nextItemId + state.monsters.length, state.zone.zone))
+  }
+}
+
+function updateHeroes(state: GameState, dt: number) {
+  const monster = state.monsters[0]
+  if (!monster) return
+
+  for (const hero of activeHeroes(state)) {
+    const definition = HEROES[hero.id]
+    hero.attackTimer -= dt
+    hero.skillCooldown -= dt
+
+    if (hero.attackTimer <= 0) {
+      hero.attackTimer += definition.attackSpeed
+      const damage = Math.max(1, getHeroAttack(state, hero.id))
+      monster.hp -= damage
+      state.events.push({
+        type: 'hero-attack',
+        at: state.now,
+        heroId: hero.id,
+        targetInstanceId: monster.instanceId,
+        damage,
+        attackKind: hero.id === 'sharpshot' ? 'arrow' : 'melee',
+      })
+    }
+
+    if (hero.skillCooldown <= 0) {
+      hero.skillCooldown += definition.skill.cooldown
+      if (definition.skill.kind === 'heal') {
+        const target = activeHeroes(state).sort((a, b) => a.hp - b.hp)[0]
+        target.hp = Math.min(HEROES[target.id].maxHp, target.hp + definition.skill.power)
+        state.events.push({
+          type: 'hero-skill',
+          at: state.now,
+          heroId: hero.id,
+          amount: definition.skill.power,
+          skillKind: definition.skill.kind,
+        })
+      } else {
+        const damage = definition.skill.power + Math.floor(getHeroAttack(state, hero.id) * 0.4)
+        monster.hp -= damage
+        state.events.push({
+          type: 'hero-skill',
+          at: state.now,
+          heroId: hero.id,
+          targetInstanceId: monster.instanceId,
+          amount: damage,
+          skillKind: definition.skill.kind,
+        })
+      }
+    }
+  }
+}
+
+function updateMonsters(state: GameState, dt: number) {
+  const target = activeHeroes(state).find((hero) => hero.hp > 0)
+  if (!target) return
+
+  for (const monster of state.monsters) {
+    monster.attackTimer -= dt
+    if (monster.attackTimer <= 0) {
+      monster.attackTimer += 1.8
+      const defense = HEROES[target.id].defense + getHeroDefense(state, target.id)
+      const damage = Math.max(1, monster.attack - defense)
+      target.hp = Math.max(1, target.hp - damage)
+      state.events.push({
+        type: 'monster-attack',
+        at: state.now,
+        monsterInstanceId: monster.instanceId,
+        targetHeroId: target.id,
+        damage,
+      })
+    }
+  }
+}
+
+function collectDeadMonsters(state: GameState) {
+  const defeated = state.monsters.filter((monster) => monster.hp <= 0)
+  if (defeated.length === 0) return
+
+  state.monsters = state.monsters.filter((monster) => monster.hp > 0)
+  for (const monster of defeated) {
+    state.events.push({
+      type: 'monster-defeated',
+      at: state.now,
+      monsterInstanceId: monster.instanceId,
+      monsterName: monster.name,
+    })
+    state.zone.kills += 1
+    state.gold += Math.round(6 + state.zone.zone * 2)
+    grantXp(state, Math.round(8 + state.zone.zone * 1.8))
+    if (state.zone.kills % 3 === 0) {
+      awardItem(state, monster.name)
+    }
+  }
+
+  if (state.zone.kills >= state.zone.zone * 4) {
+    state.zone.kills = 0
+    state.zone.zone = Math.min(10, state.zone.zone + 1)
+    addLog(state, `Zona ${state.zone.zone} desbloqueada.`)
+  }
+}
+
+function grantXp(state: GameState, amount: number) {
+  for (const hero of activeHeroes(state)) {
+    hero.xp += amount
+    const needed = hero.level * 80
+    if (hero.xp >= needed) {
+      hero.xp -= needed
+      hero.level += 1
+      hero.hp = HEROES[hero.id].maxHp
+      addLog(state, `${HEROES[hero.id].name} chegou ao nivel ${hero.level}.`)
+    }
+  }
+}
+
+function awardItem(state: GameState, source: string, forcedRarity?: Rarity) {
+  const random = createRng(state.nextItemId * 1009 + state.zone.zone * 17)
+  const slot = pick(SLOTS, random)
+  const rarity = forcedRarity ?? rollRarity(random)
+  const level = Math.max(1, state.zone.zone + Math.floor(random() * 3))
+  const baseName = pick(ITEM_NAMES[slot], random)
+  const rarityIndex = RARITIES.indexOf(rarity)
+  const item: ItemDefinition = {
+    id: `item-${state.nextItemId}`,
+    name: `${baseName} ${rarity.toUpperCase()}`,
+    slot,
+    rarity,
+    level,
+    power: Math.round((level * 3 + 4) * (1 + rarityIndex * 0.35)),
+    value: Math.round((level * 7 + 12) * (1 + rarityIndex * 0.55)),
+  }
+
+  state.nextItemId += 1
+  state.inventory.unshift(item)
+  state.inventory = state.inventory.slice(0, 60)
+  state.events.push({
+    type: 'item-drop',
+    at: state.now,
+    item,
+  })
+  addLog(state, `${source}: ${item.name}.`)
+}
+
+function rollRarity(random: () => number): Rarity {
+  const roll = random()
+  if (roll > 0.997) return 'cosmic'
+  if (roll > 0.99) return 'astral'
+  if (roll > 0.965) return 'relic'
+  if (roll > 0.91) return 'mythic'
+  if (roll > 0.8) return 'epic'
+  if (roll > 0.6) return 'rare'
+  if (roll > 0.35) return 'uncommon'
+  return 'common'
+}
+
+function unlockProgress(state: GameState) {
+  if (state.gold >= 80 && state.unlocks.heroSlots < 2) {
+    state.unlocks.heroSlots = 2
+    state.heroes.find((hero) => hero.id === 'sharpshot')!.unlocked = true
+    addLog(state, 'Segundo heroi entrou na formacao.')
+  }
+
+  if (state.gold >= 220 && state.unlocks.heroSlots < 3) {
+    state.unlocks.heroSlots = 3
+    state.heroes.find((hero) => hero.id === 'oracle')!.unlocked = true
+    addLog(state, 'Terceiro heroi entrou na formacao.')
+  }
+
+  if (state.gold >= 340 && !state.unlocks.autoOpenChest) {
+    state.unlocks.autoOpenChest = true
+    addLog(state, 'Auto-bau liberado no Sigil Board.')
+  }
+}
+
+function activeHeroes(state: GameState) {
+  return state.heroes.filter((hero) => hero.unlocked).slice(0, state.unlocks.heroSlots)
+}
+
+function getHeroAttack(state: GameState, heroId: HeroClass) {
+  const equipmentPower = Object.values(state.equipped[heroId]).reduce(
+    (sum, item) => sum + (item?.slot === 'weapon' || item?.slot === 'ring' ? item.power : 0),
+    0,
+  )
+  return HEROES[heroId].attack + equipmentPower
+}
+
+function getHeroDefense(state: GameState, heroId: HeroClass) {
+  return Object.values(state.equipped[heroId]).reduce(
+    (sum, item) => sum + (item && item.slot !== 'weapon' && item.slot !== 'ring' ? item.power : 0),
+    0,
+  )
+}
+
+function scoreItem(item: ItemDefinition) {
+  return item.power + RARITIES.indexOf(item.rarity) * 8 + item.level
+}
+
+function addLog(state: GameState, message: string) {
+  state.log = [message, ...state.log].slice(0, MAX_LOG_LINES)
+}
+
+function cloneState(state: GameState): GameState {
+  return structuredClone(state)
+}

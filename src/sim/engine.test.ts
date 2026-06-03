@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest'
+import {
+  createInitialState,
+  equipBestItems,
+  meltLowRarity,
+  tick,
+  transmuteRarity,
+} from './engine'
+
+describe('idle simulation', () => {
+  it('generates combat rewards over time', () => {
+    let state = createInitialState(0)
+
+    for (let index = 0; index < 120; index += 1) {
+      state = tick(state, 1000)
+    }
+
+    expect(state.gold).toBeGreaterThan(0)
+    expect(state.inventory.length).toBeGreaterThan(0)
+    expect(state.zone.zone).toBeGreaterThanOrEqual(1)
+  })
+
+  it('unlocks party slots without paid gates', () => {
+    let state = createInitialState(0)
+    state.gold = 230
+
+    state = tick(state, 250)
+
+    expect(state.unlocks.heroSlots).toBe(3)
+    expect(state.heroes.filter((hero) => hero.unlocked)).toHaveLength(3)
+  })
+
+  it('equips better items and melts low rarity items into gold', () => {
+    let state = createInitialState(0)
+    state.inventory.push({
+      id: 'test-sword',
+      name: 'Lamina RARE',
+      slot: 'weapon',
+      rarity: 'rare',
+      level: 2,
+      power: 20,
+      value: 30,
+    })
+
+    state = equipBestItems(state, 'guardian')
+
+    expect(state.equipped.guardian.weapon?.id).toBe('test-sword')
+    expect(state.inventory).toHaveLength(0)
+
+    state.inventory.push({
+      id: 'test-boots',
+      name: 'Botas COMMON',
+      slot: 'boots',
+      rarity: 'common',
+      level: 1,
+      power: 4,
+      value: 12,
+    })
+
+    state = meltLowRarity(state)
+
+    expect(state.gold).toBe(12)
+    expect(state.inventory).toHaveLength(0)
+  })
+
+  it('transmutes nine matching items into the next rarity', () => {
+    let state = createInitialState(0)
+    state.inventory = Array.from({ length: 9 }, (_, index) => ({
+      id: `common-${index}`,
+      name: `Item ${index}`,
+      slot: 'ring',
+      rarity: 'common',
+      level: 1,
+      power: 2,
+      value: 2,
+    }))
+
+    state = transmuteRarity(state, 'common')
+
+    expect(state.inventory).toHaveLength(1)
+    expect(state.inventory[0]?.rarity).toBe('uncommon')
+  })
+})
