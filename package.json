@@ -14,7 +14,7 @@
     "assets:contact": "node scripts/make-generated-contact-sheet.mjs public/assets/atlases output/playtest/final-asset-atlases-contact.png",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test tests/desktop-companion.e2e.js --reporter=line",
+    "test:e2e": "playwright test tests/desktop-companion.e2e.js tests/visual-snapshots.e2e.js --reporter=line",
     "test:playtest": "playwright test tests/full-playtest.e2e.js --reporter=line",
     "test:ci": "npm run assets:validate && npm run test && npm run build",
     "tauri:dev": "tauri dev",

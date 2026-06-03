@@ -70,8 +70,8 @@ test('desktop companion flow', async ({ page }) => {
   }, save)
 
   await page.setViewportSize({ width: 720, height: 180 })
-  await page.goto('http://127.0.0.1:1420/')
-  await page.waitForSelector('#game-canvas canvas', { timeout: 15_000 })
+  await page.goto('/')
+  await page.waitForSelector('#game-canvas[data-ready="true"]', { timeout: 25_000 })
   await page.waitForTimeout(600)
   await page.screenshot({ path: `${SCREENSHOT_DIR}/mini-mode.png`, fullPage: true })
 

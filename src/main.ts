@@ -1,5 +1,6 @@
 import Phaser from 'phaser'
-import { LogicalSize } from '@tauri-apps/api/dpi'
+import { LogicalSize, PhysicalPosition } from '@tauri-apps/api/dpi'
+import { currentMonitor } from '@tauri-apps/api/window'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
 import { TinyRpgScene } from './game/TinyRpgScene'
@@ -56,7 +57,11 @@ if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 if ('__TAURI_INTERNALS__' in window) {
   window.addEventListener('DOMContentLoaded', () => {
-    void restoreWindowPosition()
+    void (async () => {
+      await anchorCompanionBottom()
+      alwaysOnTop = true
+      await setAlwaysOnTop(true)
+    })()
   })
 }
 
@@ -426,6 +431,19 @@ function bindControls() {
   })
 }
 
+async function anchorCompanionBottom() {
+  if (!('__TAURI_INTERNALS__' in window)) return
+  const win = getCurrentWindow()
+  const monitor = await currentMonitor()
+  if (!monitor) return
+  const size = await win.outerSize()
+  const margin = 16
+  const work = monitor.workArea
+  const x = work.position.x + work.size.width - size.width - margin
+  const y = work.position.y + work.size.height - size.height - margin
+  await win.setPosition(new PhysicalPosition(Math.round(x), Math.round(y)))
+}
+
 async function setManagerOpen(open: boolean) {
   managerOpen = open
   if (open && activeWindows.size === 0) activeWindows.add('hero')
@@ -436,9 +454,20 @@ async function setManagerOpen(open: boolean) {
 
   if ('__TAURI_INTERNALS__' in window) {
     const win = getCurrentWindow()
-    if (open) await persistWindowPosition()
+    if (open) {
+      await persistWindowPosition()
+      await win.setAlwaysOnTop(alwaysOnTop)
+    }
     await win.setSize(new LogicalSize(open ? 1280 : 720, open ? 760 : 180))
-    if (!open) await restoreWindowPosition()
+    if (!open) {
+      await anchorCompanionBottom()
+      alwaysOnTop = true
+      await win.setAlwaysOnTop(true)
+      document.querySelector<HTMLButtonElement>('#pin-window')!.textContent = 'Fixar: on'
+      document.querySelector<HTMLElement>('#shell')!.classList.add('is-pinned')
+    } else {
+      await restoreWindowPosition()
+    }
   }
 }
 
@@ -454,7 +483,6 @@ async function restoreWindowPosition() {
   if (!raw) return
   try {
     const { x, y } = JSON.parse(raw) as { x: number; y: number }
-    const { PhysicalPosition } = await import('@tauri-apps/api/dpi')
     await getCurrentWindow().setPosition(new PhysicalPosition(Math.round(x), Math.round(y)))
   } catch {
     /* ignore */

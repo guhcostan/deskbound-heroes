@@ -1,0 +1,13 @@
+---
+description: Deskbound Heroes architecture — sim, DOM manager, Phaser strip
+alwaysApply: true
+---
+
+# Architecture
+
+- **Simulation** lives in `src/sim/` only. No Phaser, DOM, or asset imports in sim code.
+- **DOM manager** (Hero, Portal, Sigils, Status, Log) is built in `src/main.ts` + `src/style.css`.
+- **Phaser** renders only the **720×180** battle strip in `#game-canvas` via `TinyRpgScene`.
+- Mini companion: **720×180** viewport; manager: **1280×760** with the same strip at the bottom (`setManagerOpen`).
+- Game state flows: `tick()` in sim → `renderUi()` for DOM → Phaser reads state via `() => state` callback.
+- Do not draw gameplay UI (chest loot, inventory) on the Phaser canvas; keep those in DOM panels.

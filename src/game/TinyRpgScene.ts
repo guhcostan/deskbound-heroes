@@ -38,6 +38,7 @@ export class TinyRpgScene extends Phaser.Scene {
   private battleBg?: Phaser.GameObjects.Image
   private lastAct = 0
   private reducedMotion = false
+  private readyMarked = false
 
   private static readonly VFX_COLUMNS = 24
 
@@ -73,6 +74,14 @@ export class TinyRpgScene extends Phaser.Scene {
   update() {
     if (!this.worldLayer) return
     this.drawWorld(this.getState())
+    this.markCanvasReady()
+  }
+
+  private markCanvasReady() {
+    if (this.readyMarked) return
+    if (!this.textures.exists('battle-bg-act-1')) return
+    this.readyMarked = true
+    document.getElementById('game-canvas')?.setAttribute('data-ready', 'true')
   }
 
   private applyActBackground(act: number) {

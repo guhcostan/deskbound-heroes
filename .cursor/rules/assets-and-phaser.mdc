@@ -1,0 +1,17 @@
+---
+description: Asset paths, GUI slices, Phaser pixel-art rules
+globs: src/game/**,src/assets/**,public/assets/**,src/style.css
+alwaysApply: false
+---
+
+# Assets & Phaser
+
+- Serve assets from `public/assets/` → URLs start with `/assets/`.
+- **GUI panels**: use `gui-slices/*.png` with `border-image`; never the full `deskbound-gui-kit.png` atlas as panel background.
+- **Battle backgrounds**: pre-cut `backgrounds/act-N.png` at **720×180**; load with `load.image`, not runtime crop on the environment atlas.
+- **Sprites**: horizontal strips **384×96** (4×96 frames); `load.spritesheet` with 96×96 cells.
+- **Textures**: always `texture.setFilter(Phaser.Textures.FilterMode.NEAREST)` for pixel art.
+- **VFX**: `deskbound-vfx-atlas.png` at 64×64 grid; frame index via `vfxAtlasFrame()` in `TinyRpgScene`.
+- Portraits in manager: `<img src="...">` from `heroPortraitUrl()`; avoid whole-atlas CSS backgrounds.
+- After assets change: `npm run assets:cut` and `npm run assets:validate`.
+- Optional tooling: TexturePacker for atlases; keep repo scripts as source of truth for slices.

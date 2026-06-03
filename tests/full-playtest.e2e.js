@@ -67,7 +67,7 @@ test('full game playtest', async ({ page }) => {
   // --- Boot: mini ---
   await page.setViewportSize({ width: 720, height: 180 })
   await page.goto(BASE)
-  await page.waitForSelector('#game-canvas canvas', { timeout: 20_000 })
+  await page.waitForSelector('#game-canvas[data-ready="true"]', { timeout: 25_000 })
   await page.waitForTimeout(1500)
   await page.screenshot({ path: `${DIR}/01-boot-mini.png`, fullPage: true })
   await page.locator('#game-strip').screenshot({ path: `${DIR}/01b-strip-mini.png` })
@@ -172,7 +172,7 @@ test('full game playtest', async ({ page }) => {
   // --- Fresh save boot ---
   await page.evaluate(() => localStorage.removeItem('deskbound-heroes-save-v1'))
   await page.reload()
-  await page.waitForSelector('#game-canvas canvas', { timeout: 20_000 })
+  await page.waitForSelector('#game-canvas[data-ready="true"]', { timeout: 25_000 })
   await page.setViewportSize({ width: 720, height: 180 })
   await page.waitForTimeout(1200)
   await page.screenshot({ path: `${DIR}/14-fresh-save-mini.png`, fullPage: true })
