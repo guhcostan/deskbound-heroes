@@ -4,6 +4,7 @@ import {
   challengeBoss,
   createInitialState,
   equipBestItems,
+  equipItem,
   meltLowRarity,
   setDifficulty,
   setPortalStage,
@@ -95,6 +96,22 @@ describe('idle simulation', () => {
     expect(state.zone.zone).toBe(4)
     expect(state.zone.difficulty).toBe('heroic')
     expect(state.monsters[0]?.maxHp).toBeGreaterThan(52)
+  })
+
+  it('equips a single inventory item on the selected hero', () => {
+    let state = createInitialState()
+    state.inventory.push({
+      id: 'test-helm',
+      name: 'Elmo RARE',
+      slot: 'helm',
+      rarity: 'rare',
+      level: 2,
+      power: 12,
+      value: 20,
+    })
+    state = equipItem(state, 'guardian', 'test-helm')
+    expect(state.equipped.guardian.helm?.id).toBe('test-helm')
+    expect(state.inventory.some((item) => item.id === 'test-helm')).toBe(false)
   })
 
   it('spawns boss encounters and buys sigil upgrades with earned gold', () => {

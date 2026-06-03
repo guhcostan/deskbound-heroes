@@ -1,4 +1,5 @@
 import Phaser from 'phaser'
+import { ASSETS } from '../assets/catalog'
 import { HEROES, RARITY_COLORS } from '../sim/content'
 import type { CombatEvent, GameState, HeroState, MonsterState } from '../sim/types'
 
@@ -51,11 +52,15 @@ export class TinyRpgScene extends Phaser.Scene {
     this.load.spritesheet('boar-charge', '/assets/sprites/boar-charge.png', frameConfig)
     this.load.spritesheet('goblin-idle', '/assets/sprites/goblin-idle.png', frameConfig)
     this.load.spritesheet('goblin-slash', '/assets/sprites/goblin-slash.png', frameConfig)
+    this.load.image('battle-environment', ASSETS.atlases.environment)
   }
 
   create() {
     this.cameras.main.setBackgroundColor('#162b2c')
-    this.worldLayer = this.add.graphics()
+    const bg = this.add.image(360, 90, 'battle-environment').setDepth(0)
+    bg.setCrop(0, 0, 1536, 280)
+    bg.setDisplaySize(720, 180)
+    this.worldLayer = this.add.graphics().setDepth(1)
     this.createSpriteAnimations()
   }
 
@@ -82,20 +87,13 @@ export class TinyRpgScene extends Phaser.Scene {
   }
 
   private drawBackground(layer: Phaser.GameObjects.Graphics) {
-    layer.fillStyle(0x6bbf90, 1)
-    layer.fillRect(0, 0, 720, 180)
-    layer.fillStyle(0x38735c, 1)
-    layer.fillTriangle(0, 82, 120, 24, 240, 82)
-    layer.fillTriangle(180, 88, 340, 22, 530, 88)
-    layer.fillTriangle(420, 86, 590, 18, 720, 86)
-    layer.fillStyle(0x18332f, 1)
-    for (let x = 0; x < 720; x += 34) {
-      layer.fillTriangle(x, 130, x + 18, 68, x + 36, 130)
-      layer.fillRect(x + 15, 120, 5, 26)
+    if (!this.textures.exists('battle-environment')) {
+      layer.fillStyle(0x6bbf90, 1)
+      layer.fillRect(0, 0, 720, 180)
     }
-    layer.fillStyle(0x20352f, 1)
+    layer.fillStyle(0x20352f, 0.55)
     layer.fillRect(0, 144, 720, 36)
-    layer.fillStyle(0x74c365, 1)
+    layer.fillStyle(0x74c365, 0.35)
     layer.fillRect(182, 136, 456, 10)
   }
 
@@ -269,8 +267,10 @@ export class TinyRpgScene extends Phaser.Scene {
     skillPulse: number,
   ) {
     const animationKey =
-      hero.id === 'oracle' && skillPulse > 0
-        ? 'oracle-cast'
+      hero.id === 'oracle'
+        ? attackPulse > 0 || skillPulse > 0
+          ? 'oracle-cast'
+          : 'oracle-idle'
         : attackPulse > 0
           ? `${hero.id}-attack`
           : `${hero.id}-idle`

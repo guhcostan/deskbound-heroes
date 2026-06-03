@@ -1,150 +1,131 @@
 # Deskbound Heroes
 
-Deskbound Heroes is a free, open source, compact idle RPG for macOS. It is built to live as a tiny desktop companion: keep the battle strip on screen, click it to open the manager menu, upgrade your party, then collapse it back down while the run continues.
+**A free, open-source idle RPG for macOS — your party fights on a tiny battle strip while you work. Click to open the manager, upgrade gear, and push through acts.**
 
-This project is inspired by the tiny taskbar RPG format, but it is not affiliated with TBH: Task Bar Hero, Nugem Studio, Tesseract Studio, Valve, or Steam. Names, systems wording, code, and assets in this repository are original.
+Inspired by the *desktop taskbar RPG* format popularized by commercial titles like [TBH: Task Bar Hero](https://store.steampowered.com/app/3678970/TBH_Task_Bar_Hero/). **Not affiliated** with that game, Nugem Studio, Tesseract Studio, Valve, or Steam. All code, names, systems, and art in this repo are original.
 
-![Deskbound Heroes mini mode](docs/screenshots/mini-mode.png)
+<p align="center">
+  <img src="docs/screenshots/mini-mode.png" alt="Deskbound Heroes mini mode — battle strip with pixel heroes" width="800" />
+</p>
 
-![Deskbound Heroes manager mode](docs/screenshots/manager-mode.png)
+<p align="center">
+  <img src="docs/screenshots/manager-mode.png" alt="Deskbound Heroes manager mode — hero, portal, and inventory panels" width="800" />
+</p>
 
-## Design Goals
+<p align="center">
+  <a href="docs/ROADMAP.md"><strong>Roadmap</strong></a>
+  ·
+  <a href="docs/ASSETS.md"><strong>Assets</strong></a>
+  ·
+  <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
+  ·
+  <a href="https://ko-fi.com/guhcostan"><strong>Support on Ko-fi</strong></a>
+</p>
 
-- Small macOS window that can stay near the bottom of the screen.
-- Click-to-expand manager menu, like a desktop companion game.
-- Automated party combat with visible attacks, projectiles, spells, monster hits, drops, and loot feedback.
-- Idle progression with local save and capped offline progress.
-- Original pixel-art direction and generated project assets.
-- No paid mechanics of any kind.
+---
 
-## No Monetization
+## Why this project?
 
-Deskbound Heroes is free software.
+- **Stays on your desktop** — compact window near the bottom of the screen (Tauri on macOS).
+- **Idle combat you can see** — animated pixel heroes, projectiles, skills, loot, and chest progress.
+- **Full RPG loop** — equipment, inventory, forge actions, portal stages, sigils, offline progress.
+- **100% free** — no ads, no premium currency, no pay-to-win. Optional tips via [Ko-fi](https://ko-fi.com/guhcostan).
 
-- No paid DLC.
-- No premium currency.
-- No ads.
-- No real-money market.
-- No pay-to-win systems.
-- No gameplay locked behind payment.
+---
 
-Optional donations are welcome through Ko-fi: <https://ko-fi.com/guhcostan>
+## Quick start
 
-## Current Features
+### Browser (fastest)
 
-- Vite + TypeScript frontend.
-- Phaser battle strip with animated procedural placeholders.
-- Tauri macOS shell configuration.
-- Mini mode: compact battle-only view.
-- Manager mode: formation, inventory, forge actions, status, and activity log.
-- Pure simulation module for combat, loot, equipment, crafting, unlocks, save, and offline progress.
-- Generated art-direction atlas and animation reference sheet stored in `public/assets/generated/`.
-- Reproducible sprite-cutting pipeline that turns the generated animation sheet into transparent Phaser sprite strips.
-- Full generated asset drop for GUI, item icons, environment tiles, VFX, and additional character/monster atlas under `public/assets/atlases/`.
-
-The generated references are:
-
-```text
-public/assets/generated/deskbound-heroes-art-direction-atlas.png
-public/assets/generated/deskbound-heroes-animation-reference-sheet.png
+```bash
+npm install
+npm run dev
 ```
 
-The current playable sprite strips are generated into:
+Open **http://127.0.0.1:1420** — click the battle strip or **Menu** to expand the manager.
 
-```text
-public/assets/sprites/
+### macOS app (Tauri)
+
+Install [Rust](https://rustup.rs/), then:
+
+```bash
+npm install
+npm run tauri:dev
 ```
 
-The current full asset atlases are:
+Build a release `.app`:
 
-```text
-public/assets/atlases/deskbound-gui-kit.png
-public/assets/atlases/deskbound-item-icons.png
-public/assets/atlases/deskbound-environment-atlas.png
-public/assets/atlases/deskbound-vfx-atlas.png
-public/assets/atlases/deskbound-character-atlas.png
+```bash
+npm run tauri:build
 ```
 
-See `docs/ASSETS.md` for the generation and transparency workflow.
+---
 
-Regenerate sprite strips from the current animation reference sheet:
+## How to play
+
+| Mode | What you do |
+|------|-------------|
+| **Mini** | Watch auto-battle; read gold, zone, and chest % on the rail. |
+| **Manager** | Open **Hero** (gear & inventory), **Portal** (acts/zones/boss), **Sigils** (upgrades), **Status**, **Log**. |
+| **Actions** | Equip items (click a row or **Equipar melhores**), melt/transmute junk, challenge bosses, pin window (Tauri). |
+
+Progress is saved to `localStorage` every few seconds.
+
+---
+
+## Tech stack
+
+| Layer | Stack |
+|-------|--------|
+| UI | Vite + TypeScript |
+| Battle strip | Phaser 4 (pixel sprites + environment atlas) |
+| Simulation | Pure `src/sim/` (tested with Vitest) |
+| macOS shell | Tauri 2 |
+
+---
+
+## Assets
+
+Original pixel art lives under `public/assets/`:
+
+- **Sprites** — `public/assets/sprites/` (heroes & monsters, 96×96 strips)
+- **Atlases** — GUI, items, environment, VFX, characters in `public/assets/atlases/`
+- **References** — art direction & animation sheets in `public/assets/generated/`
+
+Regenerate sprite strips from the animation reference:
 
 ```bash
 npm run assets:cut
 ```
 
-Generate a local contact sheet for atlas QA:
+See [docs/ASSETS.md](docs/ASSETS.md) for the full pipeline.
 
-```bash
-npm run assets:contact
-```
-
-## Roadmap
-
-- Improve frame cleanup and character-specific animation timing.
-- Add more hero classes, monster families, zones, bosses, and item affixes.
-- Add rune/sigil progression and better automation unlocks.
-- Add signed macOS release packaging.
-- Add accessibility options for reduced motion and larger UI scale.
+---
 
 ## Development
 
-Install dependencies:
-
 ```bash
-npm install
+npm run test          # simulation unit tests
+npm run test:e2e      # UI flow + screenshots (dev server must be running)
+npm run build         # production web build
 ```
 
-Run the browser build:
+---
 
-```bash
-npm run dev
-```
+## Roadmap
 
-Run tests:
+Phased plan toward a complete Mac companion RPG: [docs/ROADMAP.md](docs/ROADMAP.md).
 
-```bash
-npm run test
-```
-
-Build the web app:
-
-```bash
-npm run build
-```
-
-Run the macOS shell:
-
-```bash
-npm run tauri:dev
-```
-
-Tauri requires Rust and Cargo. If `rustc` is missing, install Rust from <https://rustup.rs/> before running Tauri commands.
-
-## Asset Policy
-
-Use original assets only. Do not copy screenshots, sprites, UI panels, logos, character designs, or other files from commercial games.
-
-Generated project assets should live under:
-
-```text
-public/assets/generated/
-```
-
-The current AI-generated sheets are references and source material for project-owned assets; they still need frame cutting, normalization, and in-game validation before they are treated as final animation sprites.
+---
 
 ## Contributing
 
-Contributions are welcome. Good first areas:
+Contributions welcome — especially sprite integration, UI polish, balance, and macOS packaging. Please keep assets and code **original**. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- Sprite cutting and animation integration.
-- Combat readability and effects.
-- UI polish for mini/manager mode.
-- Balance tuning for idle progression.
-- macOS packaging and release automation.
-
-Please keep the project free, original, and open source.
+---
 
 ## License
 
-MIT. See [LICENSE](./LICENSE).
+MIT — see [LICENSE](LICENSE).
+
+Game content and generated assets in this repository are original project-owned material unless otherwise noted in [docs/ASSETS.md](docs/ASSETS.md).

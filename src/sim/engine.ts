@@ -93,6 +93,22 @@ export function applyOfflineProgress(state: GameState, now = Date.now()): GameSt
   return next
 }
 
+export function equipItem(state: GameState, heroId: HeroClass, itemId: string): GameState {
+  const next = cloneState(state)
+  const item = next.inventory.find((candidate) => candidate.id === itemId)
+  if (!item) return next
+
+  const heroEquipment = next.equipped[heroId]
+  const previous = heroEquipment[item.slot]
+  heroEquipment[item.slot] = item
+  next.inventory = next.inventory.filter((candidate) => candidate.id !== itemId)
+  if (previous) {
+    next.inventory.push(previous)
+  }
+  addLog(next, `${item.name} equipado em ${HEROES[heroId].name}.`)
+  return next
+}
+
 export function equipBestItems(state: GameState, heroId: HeroClass): GameState {
   const next = cloneState(state)
   const heroEquipment = next.equipped[heroId]

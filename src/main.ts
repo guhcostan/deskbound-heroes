@@ -8,6 +8,7 @@ import {
   buySigilUpgrade,
   challengeBoss,
   equipBestItems,
+  equipItem,
   meltLowRarity,
   setDifficulty,
   setPortalStage,
@@ -16,7 +17,8 @@ import {
   transmuteRarity,
 } from './sim/engine'
 import { loadGame, resetGame, saveGame } from './sim/storage'
-import type { GameState, HeroClass } from './sim/types'
+import { heroSpriteStyle, itemIconStyle } from './assets/catalog'
+import type { GameState, HeroClass, Slot } from './sim/types'
 
 type WindowId = 'status' | 'hero' | 'portal' | 'sigils' | 'log'
 
@@ -259,6 +261,13 @@ function bindControls() {
     renderUi(state)
   })
 
+  document.querySelector<HTMLElement>('#inventory')!.addEventListener('click', (event) => {
+    const row = (event.target as HTMLElement).closest<HTMLElement>('[data-item-id]')
+    if (!row?.dataset.itemId) return
+    state = equipItem(state, selectedHero, row.dataset.itemId)
+    renderUi(state)
+  })
+
   document.querySelector<HTMLButtonElement>('#melt')!.addEventListener('click', () => {
     state = meltLowRarity(state)
     renderUi(state)
@@ -343,7 +352,7 @@ function renderStatus(current: GameState) {
       const xpPct = Math.max(0, Math.min(100, (hero.xp / (hero.level * 80)) * 100))
       return `
         <article class="hero-card ${unlocked}">
-          <div class="avatar ${hero.id}"></div>
+          <div class="avatar ${hero.id}" style="background:${heroSpriteStyle(hero.id)}"></div>
           <div>
             <strong>${definition.name}</strong>
             <span>${definition.role}</span>
@@ -365,7 +374,7 @@ function renderHero(current: GameState) {
     .map(
       (candidate) => `
         <button class="${candidate.id === hero.id ? 'is-active' : ''}" data-hero="${candidate.id}" type="button">
-          <span class="avatar ${candidate.id}"></span>
+          <span class="avatar ${candidate.id}" style="background:${heroSpriteStyle(candidate.id)}"></span>
           ${HEROES[candidate.id].name}
         </button>
       `,
@@ -373,7 +382,7 @@ function renderHero(current: GameState) {
     .join('')
 
   document.querySelector('#hero-detail')!.innerHTML = `
-    <div class="hero-portrait ${hero.id}"></div>
+    <div class="hero-portrait ${hero.id}" style="background:${heroSpriteStyle(hero.id)}"></div>
     <div>
       <h2>${definition.name}</h2>
       <p>${definition.role}</p>
@@ -390,9 +399,10 @@ function renderHero(current: GameState) {
   document.querySelector('#equipment')!.innerHTML = Object.entries(SLOT_NAMES)
     .map(([slot, label]) => {
       const item = equipment[slot as keyof typeof equipment]
+      const iconBg = item ? itemIconStyle(item.slot as Slot) : itemIconStyle(slot as Slot)
       return `
         <article class="equipment-slot ${item ? '' : 'empty'}">
-          <span>${label.slice(0, 1)}</span>
+          <span class="slot-icon" style="background:${iconBg}"></span>
           <strong>${label}</strong>
           <small>${item ? `${item.name} +${item.power}` : 'Vazio'}</small>
         </article>
@@ -404,9 +414,10 @@ function renderHero(current: GameState) {
     .slice(0, 30)
     .map((item) => {
       const color = RARITY_COLORS[item.rarity]
+      const iconBg = itemIconStyle(item.slot)
       return `
-        <article class="item" style="--rarity:${color}">
-          <span class="item-icon">${SLOT_NAMES[item.slot].slice(0, 1)}</span>
+        <article class="item is-clickable" data-item-id="${item.id}" style="--rarity:${color}">
+          <span class="item-icon" style="background:${iconBg}" title="${SLOT_NAMES[item.slot]}"></span>
           <div>
             <strong>${item.name}</strong>
             <span>${SLOT_NAMES[item.slot]} | Nv. ${item.level} | +${item.power}</span>

@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { mkdirSync } from 'node:fs'
+
+const SCREENSHOT_DIR = 'docs/screenshots'
 
 const save = {
   version: 1,
@@ -36,6 +39,10 @@ const save = {
   log: ['Estado de playtest carregado.', 'Todos os botoes serao exercitados.'],
 }
 
+test.beforeAll(() => {
+  mkdirSync(SCREENSHOT_DIR, { recursive: true })
+})
+
 test('desktop companion flow', async ({ page }) => {
   const consoleMessages = []
   page.on('console', (message) => consoleMessages.push(`${message.type()}: ${message.text()}`))
@@ -47,30 +54,39 @@ test('desktop companion flow', async ({ page }) => {
 
   await page.setViewportSize({ width: 1280, height: 720 })
   await page.goto('http://127.0.0.1:1420/')
-  await page.waitForTimeout(800)
-  await page.screenshot({ path: 'output/playtest/10-mini-bottom.png', fullPage: true })
+  await page.waitForTimeout(1200)
+  await page.screenshot({ path: `${SCREENSHOT_DIR}/mini-mode.png`, fullPage: true })
 
   const stripBox = await page.locator('#game-strip').boundingBox()
-  expect(stripBox.y).toBeGreaterThan(500)
+  expect(stripBox?.y).toBeGreaterThan(500)
 
   await page.getByRole('button', { name: 'Menu' }).click()
-  await page.waitForTimeout(400)
+  await page.waitForTimeout(500)
+
   await page.getByRole('button', { name: 'Status' }).click()
   await page.getByRole('button', { name: 'Portal' }).click()
   await page.getByRole('button', { name: 'Sigils' }).click()
   await page.getByRole('button', { name: 'Log' }).click()
   await page.waitForTimeout(400)
-  await page.screenshot({ path: 'output/playtest/11-all-windows.png', fullPage: true })
+  await page.screenshot({ path: `${SCREENSHOT_DIR}/manager-mode.png`, fullPage: true })
 
   await page.getByRole('button', { name: 'Heroic' }).click()
   await page.getByRole('button', { name: 'Desafiar chefe' }).click()
+  await page.getByRole('button', { name: '2-2' }).click()
+  await page.getByRole('button', { name: 'Atiradora' }).click()
+  await page.locator('[data-item-id="rare-sword"]').click()
   await page.getByRole('button', { name: 'Equipar melhores' }).click()
   await page.getByRole('button', { name: 'Fundir comuns' }).click()
   await page.getByRole('button', { name: 'Transmutar comum' }).click()
   await page.getByRole('button', { name: /ouro/ }).first().click()
-  await page.waitForTimeout(500)
-  await page.screenshot({ path: 'output/playtest/12-actions-after.png', fullPage: true })
+  await page.waitForTimeout(600)
+  await page.screenshot({ path: `${SCREENSHOT_DIR}/portal-actions.png`, fullPage: true })
 
   await expect(page.locator('#zone')).toContainText('heroic')
+  await expect(page.locator('#equipment')).toContainText('Lamina')
   expect(consoleMessages.filter((message) => message.includes('error')).join('\n')).toBe('')
+
+  await page.getByRole('button', { name: 'Mini' }).first().click()
+  await page.waitForTimeout(800)
+  await page.screenshot({ path: `${SCREENSHOT_DIR}/mini-mode-after-actions.png`, fullPage: true })
 })
