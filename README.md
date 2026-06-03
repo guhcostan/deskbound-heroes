@@ -39,21 +39,33 @@ Optional donations are welcome through Ko-fi: <https://ko-fi.com/guhcostan>
 - Manager mode: formation, inventory, forge actions, status, and activity log.
 - Pure simulation module for combat, loot, equipment, crafting, unlocks, save, and offline progress.
 - Generated art-direction atlas and animation reference sheet stored in `public/assets/generated/`.
+- Reproducible sprite-cutting pipeline that turns the generated animation sheet into transparent Phaser sprite strips.
 
-The runtime currently uses procedural combat sprites while the generated sprite sheets are being cut into fixed game frames. The generated references are:
+The generated references are:
 
 ```text
 public/assets/generated/deskbound-heroes-art-direction-atlas.png
 public/assets/generated/deskbound-heroes-animation-reference-sheet.png
 ```
 
+The current playable sprite strips are generated into:
+
+```text
+public/assets/sprites/
+```
+
+Regenerate sprite strips from the current animation reference sheet:
+
+```bash
+npm run assets:cut
+```
+
 ## Roadmap
 
-- Cut generated animation sheets into fixed 64x64 frames.
-- Replace procedural actors with Phaser sprite animations.
+- Improve frame cleanup and character-specific animation timing.
 - Add more hero classes, monster families, zones, bosses, and item affixes.
 - Add rune/sigil progression and better automation unlocks.
-- Add macOS release packaging through GitHub Actions.
+- Add signed macOS release packaging.
 - Add accessibility options for reduced motion and larger UI scale.
 
 ## Development

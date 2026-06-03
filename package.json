@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420",
     "build": "tsc && vite build",
+    "assets:cut": "node scripts/cut-animation-sheet.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "tauri:dev": "tauri dev",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@tauri-apps/cli": "^2.11.2",
     "jsdom": "^29.1.1",
+    "sharp": "^0.34.5",
     "typescript": "~6.0.2",
     "vite": "^8.0.12",
     "vitest": "^4.1.8"

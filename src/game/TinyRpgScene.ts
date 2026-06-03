@@ -24,6 +24,8 @@ type VisualFx =
 export class TinyRpgScene extends Phaser.Scene {
   private readonly getState: () => GameState
   private worldLayer?: Phaser.GameObjects.Graphics
+  private readonly heroSprites = new Map<HeroState['id'], Phaser.GameObjects.Sprite>()
+  private readonly monsterSprites = new Map<string, Phaser.GameObjects.Sprite>()
   private readonly hitFlashUntil = new Map<string, number>()
   private readonly lastHeroHp = new Map<string, number>()
   private readonly lastMonsterHp = new Map<string, number>()
@@ -35,9 +37,26 @@ export class TinyRpgScene extends Phaser.Scene {
     this.getState = getState
   }
 
+  preload() {
+    const frameConfig = { frameWidth: 96, frameHeight: 96 }
+    this.load.spritesheet('guardian-idle', '/assets/sprites/guardian-idle.png', frameConfig)
+    this.load.spritesheet('guardian-attack', '/assets/sprites/guardian-attack.png', frameConfig)
+    this.load.spritesheet('sharpshot-idle', '/assets/sprites/sharpshot-idle.png', frameConfig)
+    this.load.spritesheet('sharpshot-attack', '/assets/sprites/sharpshot-attack.png', frameConfig)
+    this.load.spritesheet('oracle-idle', '/assets/sprites/oracle-idle.png', frameConfig)
+    this.load.spritesheet('oracle-cast', '/assets/sprites/oracle-cast.png', frameConfig)
+    this.load.spritesheet('slime-idle', '/assets/sprites/slime-idle.png', frameConfig)
+    this.load.spritesheet('slime-attack', '/assets/sprites/slime-attack.png', frameConfig)
+    this.load.spritesheet('boar-idle', '/assets/sprites/boar-idle.png', frameConfig)
+    this.load.spritesheet('boar-charge', '/assets/sprites/boar-charge.png', frameConfig)
+    this.load.spritesheet('goblin-idle', '/assets/sprites/goblin-idle.png', frameConfig)
+    this.load.spritesheet('goblin-slash', '/assets/sprites/goblin-slash.png', frameConfig)
+  }
+
   create() {
     this.cameras.main.setBackgroundColor('#162b2c')
     this.worldLayer = this.add.graphics()
+    this.createSpriteAnimations()
   }
 
   update() {
@@ -51,6 +70,7 @@ export class TinyRpgScene extends Phaser.Scene {
     this.trackHitFlashes(state)
     layer.clear()
     this.drawBackground(layer)
+    this.hideActorSprites()
 
     state.heroes
       .filter((hero) => hero.unlocked)
@@ -102,22 +122,25 @@ export class TinyRpgScene extends Phaser.Scene {
 
     layer.fillStyle(0x101417, 1)
     layer.fillEllipse(drawX, 143, 28 + attackPulse * 6, 7)
-    layer.fillStyle(colors[hero.id], 1)
-    layer.fillRect(drawX - 9, y - 25, 18, 24)
-    layer.fillStyle(0xf2cf9a, 1)
-    layer.fillRect(drawX - 7, y - 36, 14, 13)
-    layer.fillStyle(0x26212a, 1)
-    layer.fillRect(drawX - 10, y - 18, 5, 15 + walkCycle)
-    layer.fillRect(drawX + 5, y - 18, 5, 15 - walkCycle)
-    layer.fillStyle(0xffffff, 1)
-    layer.fillRect(drawX - 4, y - 31, 2, 2)
-    layer.fillRect(drawX + 3, y - 31, 2, 2)
+    const usingSprite = this.drawHeroSprite(hero, drawX, 148, attackPulse, skillPulse)
 
-    this.drawHeroWeapon(layer, hero.id, drawX, y, attackPulse, skillPulse, targetX)
+    if (!usingSprite) {
+      layer.fillStyle(colors[hero.id], 1)
+      layer.fillRect(drawX - 9, y - 25, 18, 24)
+      layer.fillStyle(0xf2cf9a, 1)
+      layer.fillRect(drawX - 7, y - 36, 14, 13)
+      layer.fillStyle(0x26212a, 1)
+      layer.fillRect(drawX - 10, y - 18, 5, 15 + walkCycle)
+      layer.fillRect(drawX + 5, y - 18, 5, 15 - walkCycle)
+      layer.fillStyle(0xffffff, 1)
+      layer.fillRect(drawX - 4, y - 31, 2, 2)
+      layer.fillRect(drawX + 3, y - 31, 2, 2)
+      this.drawHeroWeapon(layer, hero.id, drawX, y, attackPulse, skillPulse, targetX)
+    }
 
     if (this.hitFlashUntil.get(hero.id)! > now) {
       layer.fillStyle(0xffffff, 0.55)
-      layer.fillRect(drawX - 10, y - 36, 20, 35)
+      layer.fillRect(drawX - 24, y - 48, 48, 48)
     }
 
     const hpRatio = hero.hp / definition.maxHp
@@ -130,7 +153,7 @@ export class TinyRpgScene extends Phaser.Scene {
   private drawMonster(layer: Phaser.GameObjects.Graphics, monster: MonsterState, x: number) {
     const now = this.time.now
     const attackPulse = recentPulse(1.8, monster.attackTimer, 0.26)
-    const flashKey = `monster:${monster.id}:${x}`
+    const flashKey = monster.instanceId
     const hitPulse = this.hitFlashUntil.get(flashKey)! > now ? 1 : 0
     const charge = attackPulse * 15
     const y = 130 + Math.sin(now / 180 + x) * 3
@@ -139,13 +162,17 @@ export class TinyRpgScene extends Phaser.Scene {
 
     layer.fillStyle(0x101417, 1)
     layer.fillEllipse(drawX, 144, 34 + attackPulse * 9, 8)
-    layer.fillStyle(monsterColor, 1)
-    layer.fillRect(drawX - 13, y - 25, 26 + attackPulse * 5, 24)
-    layer.fillStyle(0x263520, 1)
-    layer.fillRect(drawX - 9, y - 31, 18, 9)
-    layer.fillStyle(0xffe26a, 1)
-    layer.fillRect(drawX - 6, y - 21, 3, 3)
-    layer.fillRect(drawX + 4, y - 21, 3, 3)
+    const usingSprite = this.drawMonsterSprite(monster, drawX, 148, attackPulse)
+
+    if (!usingSprite) {
+      layer.fillStyle(monsterColor, 1)
+      layer.fillRect(drawX - 13, y - 25, 26 + attackPulse * 5, 24)
+      layer.fillStyle(0x263520, 1)
+      layer.fillRect(drawX - 9, y - 31, 18, 9)
+      layer.fillStyle(0xffe26a, 1)
+      layer.fillRect(drawX - 6, y - 21, 3, 3)
+      layer.fillRect(drawX + 4, y - 21, 3, 3)
+    }
 
     if (attackPulse > 0) {
       layer.lineStyle(2, 0xf6df9d, attackPulse)
@@ -155,7 +182,7 @@ export class TinyRpgScene extends Phaser.Scene {
 
     if (hitPulse) {
       layer.fillStyle(0xffffff, 0.65)
-      layer.fillRect(drawX - 14, y - 31, 30, 31)
+      layer.fillRect(drawX - 24, y - 52, 48, 50)
       layer.lineStyle(2, 0xfff4a8, 0.9)
       layer.lineBetween(drawX + 17, y - 33, drawX + 27, y - 43)
       layer.lineBetween(drawX + 21, y - 26, drawX + 34, y - 28)
@@ -232,6 +259,92 @@ export class TinyRpgScene extends Phaser.Scene {
       layer.lineBetween(x + 50, y - 38, x + 50, y - 26)
       layer.lineBetween(x + 44, y - 32, x + 56, y - 32)
     }
+  }
+
+  private drawHeroSprite(
+    hero: HeroState,
+    x: number,
+    y: number,
+    attackPulse: number,
+    skillPulse: number,
+  ) {
+    const animationKey =
+      hero.id === 'oracle' && skillPulse > 0
+        ? 'oracle-cast'
+        : attackPulse > 0
+          ? `${hero.id}-attack`
+          : `${hero.id}-idle`
+
+    if (!this.textures.exists(animationKey)) return false
+
+    let sprite = this.heroSprites.get(hero.id)
+    if (!sprite) {
+      sprite = this.add.sprite(x, y, animationKey)
+      sprite.setOrigin(0.5, 1)
+      sprite.setScale(0.82)
+      sprite.setDepth(10)
+      this.heroSprites.set(hero.id, sprite)
+    }
+
+    sprite.setVisible(true)
+    sprite.setPosition(x, y)
+    sprite.setTint(0xffffff)
+    sprite.play(animationKey, true)
+    return true
+  }
+
+  private drawMonsterSprite(monster: MonsterState, x: number, y: number, attackPulse: number) {
+    const actorKey = getMonsterActorKey(monster.id)
+    const attackAnimation = actorKey === 'boar' ? 'charge' : actorKey === 'goblin' ? 'slash' : 'attack'
+    const animationKey = attackPulse > 0 ? `${actorKey}-${attackAnimation}` : `${actorKey}-idle`
+
+    if (!this.textures.exists(animationKey)) return false
+
+    let sprite = this.monsterSprites.get(monster.instanceId)
+    if (!sprite) {
+      sprite = this.add.sprite(x, y, animationKey)
+      sprite.setOrigin(0.5, 1)
+      sprite.setScale(actorKey === 'boar' ? 0.76 : 0.72)
+      sprite.setDepth(9)
+      this.monsterSprites.set(monster.instanceId, sprite)
+    }
+
+    sprite.setVisible(true)
+    sprite.setPosition(x, y)
+    sprite.play(animationKey, true)
+    return true
+  }
+
+  private hideActorSprites() {
+    this.heroSprites.forEach((sprite) => sprite.setVisible(false))
+    this.monsterSprites.forEach((sprite) => sprite.setVisible(false))
+  }
+
+  private createSpriteAnimations() {
+    const definitions = [
+      ['guardian-idle', 5],
+      ['guardian-attack', 10],
+      ['sharpshot-idle', 5],
+      ['sharpshot-attack', 10],
+      ['oracle-idle', 5],
+      ['oracle-cast', 9],
+      ['slime-idle', 5],
+      ['slime-attack', 9],
+      ['boar-idle', 5],
+      ['boar-charge', 10],
+      ['goblin-idle', 5],
+      ['goblin-slash', 10],
+    ] as const
+
+    definitions.forEach(([key, frameRate]) => {
+      if (!this.textures.exists(key) || this.anims.exists(key)) return
+      this.anims.create({
+        key,
+        frames: this.anims.generateFrameNumbers(key, { start: 0, end: 3 }),
+        frameRate,
+        repeat: -1,
+      })
+    })
   }
 
   private trackHitFlashes(state: GameState) {
@@ -439,6 +552,12 @@ function getMonsterColor(id: string) {
   if (id.includes('golem')) return 0x8b897f
   if (id.includes('imp')) return 0x6b9f43
   return 0x5c8945
+}
+
+function getMonsterActorKey(id: string) {
+  if (id.includes('imp')) return 'goblin'
+  if (id.includes('golem')) return 'boar'
+  return 'slime'
 }
 
 function getHeroPositions(state: GameState) {

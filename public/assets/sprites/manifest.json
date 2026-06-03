@@ -1,0 +1,65 @@
+{
+  "frameSize": 96,
+  "actors": {
+    "guardian": {
+      "idle": {
+        "file": "/assets/sprites/guardian-idle.png",
+        "frames": 4
+      },
+      "attack": {
+        "file": "/assets/sprites/guardian-attack.png",
+        "frames": 4
+      }
+    },
+    "sharpshot": {
+      "idle": {
+        "file": "/assets/sprites/sharpshot-idle.png",
+        "frames": 4
+      },
+      "attack": {
+        "file": "/assets/sprites/sharpshot-attack.png",
+        "frames": 4
+      }
+    },
+    "oracle": {
+      "idle": {
+        "file": "/assets/sprites/oracle-idle.png",
+        "frames": 4
+      },
+      "cast": {
+        "file": "/assets/sprites/oracle-cast.png",
+        "frames": 4
+      }
+    },
+    "slime": {
+      "idle": {
+        "file": "/assets/sprites/slime-idle.png",
+        "frames": 4
+      },
+      "attack": {
+        "file": "/assets/sprites/slime-attack.png",
+        "frames": 4
+      }
+    },
+    "boar": {
+      "idle": {
+        "file": "/assets/sprites/boar-idle.png",
+        "frames": 4
+      },
+      "charge": {
+        "file": "/assets/sprites/boar-charge.png",
+        "frames": 4
+      }
+    },
+    "goblin": {
+      "idle": {
+        "file": "/assets/sprites/goblin-idle.png",
+        "frames": 4
+      },
+      "slash": {
+        "file": "/assets/sprites/goblin-slash.png",
+        "frames": 4
+      }
+    }
+  }
+}
