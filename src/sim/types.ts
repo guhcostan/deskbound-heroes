@@ -55,6 +55,7 @@ export interface MonsterState {
   maxHp: number
   attack: number
   attackTimer: number
+  isBoss?: boolean
 }
 
 export type CombatEvent =

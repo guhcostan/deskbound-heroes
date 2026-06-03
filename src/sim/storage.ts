@@ -28,6 +28,17 @@ export function resetGame() {
 function migrateGame(state: GameState): GameState {
   return {
     ...state,
+    unlocks: {
+      autoOpenChest: state.unlocks?.autoOpenChest ?? false,
+      offlineMinutes: state.unlocks?.offlineMinutes ?? 20,
+      heroSlots: state.unlocks?.heroSlots ?? 1,
+    },
+    zone: {
+      act: state.zone?.act ?? 1,
+      zone: state.zone?.zone ?? 1,
+      difficulty: state.zone?.difficulty ?? 'normal',
+      kills: state.zone?.kills ?? 0,
+    },
     events: state.events ?? [],
     monsters: state.monsters.map((monster, index) => ({
       ...monster,

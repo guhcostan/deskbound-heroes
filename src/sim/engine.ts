@@ -12,7 +12,10 @@ import type {
 
 const SAVE_VERSION = 1
 const MAX_LOG_LINES = 7
+const ACTS = 3
+const ZONES_PER_ACT = 6
 const SLOTS: Slot[] = ['weapon', 'helm', 'armor', 'boots', 'charm', 'ring']
+export type SigilUpgrade = 'hero-slot' | 'auto-chest' | 'offline-cap'
 
 export function createInitialState(now = Date.now()): GameState {
   const heroes: HeroState[] = [
@@ -28,7 +31,7 @@ export function createInitialState(now = Date.now()): GameState {
     chestProgress: 0,
     nextItemId: 1,
     heroes,
-    monsters: [createMonster(0, 1)],
+    monsters: [createMonster(0, { act: 1, zone: 1, difficulty: 'normal', kills: 0 })],
     inventory: [],
     equipped: {
       guardian: {},
@@ -144,6 +147,94 @@ export function transmuteRarity(state: GameState, rarity: Rarity): GameState {
   return next
 }
 
+export function setPortalStage(state: GameState, act: number, zone: number): GameState {
+  const next = cloneState(state)
+  const targetAct = clamp(Math.round(act), 1, ACTS)
+  const targetZone = clamp(Math.round(zone), 1, ZONES_PER_ACT)
+
+  next.zone = {
+    ...next.zone,
+    act: targetAct,
+    zone: targetZone,
+    kills: 0,
+  }
+  next.monsters = [createMonster(next.nextItemId, next.zone)]
+  next.chestProgress = Math.min(next.chestProgress, 10)
+  addLog(next, `Portal aberto em Ato ${targetAct}, zona ${targetZone}.`)
+  return next
+}
+
+export function setDifficulty(state: GameState, difficulty: GameState['zone']['difficulty']): GameState {
+  const next = cloneState(state)
+  next.zone = {
+    ...next.zone,
+    difficulty,
+    kills: 0,
+  }
+  next.monsters = [createMonster(next.nextItemId, next.zone)]
+  addLog(next, `Dificuldade ${difficulty} selecionada.`)
+  return next
+}
+
+export function challengeBoss(state: GameState): GameState {
+  const next = cloneState(state)
+  next.monsters = [createBossMonster(next)]
+  next.zone.kills = 0
+  addLog(next, `Chefe do Ato ${next.zone.act}-${next.zone.zone} entrou no campo.`)
+  return next
+}
+
+export function buySigilUpgrade(state: GameState, upgrade: SigilUpgrade): GameState {
+  const next = cloneState(state)
+  const price = sigilUpgradeCost(next, upgrade)
+
+  if (price === 0) {
+    addLog(next, 'Esse sigil ja esta ativo.')
+    return next
+  }
+
+  if (next.gold < price) {
+    addLog(next, `Sigil precisa de ${price} ouro.`)
+    return next
+  }
+
+  next.gold -= price
+  if (upgrade === 'hero-slot') {
+    next.unlocks.heroSlots = Math.min(3, next.unlocks.heroSlots + 1)
+    const hero = next.heroes.find((candidate) => !candidate.unlocked)
+    if (hero) hero.unlocked = true
+    addLog(next, 'Sigil de formacao liberou mais um heroi.')
+  }
+
+  if (upgrade === 'auto-chest') {
+    next.unlocks.autoOpenChest = true
+    addLog(next, 'Sigil de bau automatico ativado.')
+  }
+
+  if (upgrade === 'offline-cap') {
+    next.unlocks.offlineMinutes = Math.min(180, next.unlocks.offlineMinutes + 20)
+    addLog(next, `Sigil offline aumentado para ${next.unlocks.offlineMinutes} min.`)
+  }
+
+  return next
+}
+
+export function sigilUpgradeCost(state: GameState, upgrade: SigilUpgrade): number {
+  if (upgrade === 'hero-slot') {
+    return state.unlocks.heroSlots >= 3 ? 0 : state.unlocks.heroSlots === 1 ? 80 : 220
+  }
+
+  if (upgrade === 'auto-chest') {
+    return state.unlocks.autoOpenChest ? 0 : 340
+  }
+
+  if (upgrade === 'offline-cap') {
+    return state.unlocks.offlineMinutes >= 180 ? 0 : 120 + state.unlocks.offlineMinutes * 4
+  }
+
+  return 0
+}
+
 function createHero(id: HeroClass, unlocked: boolean): HeroState {
   const definition = HEROES[id]
   return {
@@ -157,10 +248,10 @@ function createHero(id: HeroClass, unlocked: boolean): HeroState {
   }
 }
 
-function createMonster(seedOffset: number, zone: number): MonsterState {
+function createMonster(seedOffset: number, zone: GameState['zone']): MonsterState {
   const random = createRng(Date.now() + seedOffset)
   const definition = pick(MONSTERS, random)
-  const scale = 1 + zone * 0.08
+  const scale = zoneScale(zone)
 
   return {
     instanceId: `monster-${Date.now()}-${seedOffset}-${Math.floor(random() * 100000)}`,
@@ -173,9 +264,24 @@ function createMonster(seedOffset: number, zone: number): MonsterState {
   }
 }
 
+function createBossMonster(state: GameState): MonsterState {
+  const base = createMonster(state.nextItemId + 9000, state.zone)
+  return {
+    ...base,
+    instanceId: `boss-${state.now}-${state.zone.act}-${state.zone.zone}`,
+    id: `${base.id}_boss`,
+    name: `Capitao ${base.name}`,
+    hp: Math.round(base.maxHp * 3.4),
+    maxHp: Math.round(base.maxHp * 3.4),
+    attack: Math.round(base.attack * 1.8),
+    attackTimer: 1.4,
+    isBoss: true,
+  }
+}
+
 function ensureMonsters(state: GameState) {
   while (state.monsters.length < Math.min(2, state.zone.zone)) {
-    state.monsters.push(createMonster(state.nextItemId + state.monsters.length, state.zone.zone))
+    state.monsters.push(createMonster(state.nextItemId + state.monsters.length, state.zone))
   }
 }
 
@@ -265,18 +371,39 @@ function collectDeadMonsters(state: GameState) {
       monsterName: monster.name,
     })
     state.zone.kills += 1
-    state.gold += Math.round(6 + state.zone.zone * 2)
-    grantXp(state, Math.round(8 + state.zone.zone * 1.8))
-    if (state.zone.kills % 3 === 0) {
+    state.gold += Math.round((6 + state.zone.zone * 2 + state.zone.act * 5) * difficultyReward(state))
+    grantXp(state, Math.round((8 + state.zone.zone * 1.8 + state.zone.act * 4) * difficultyReward(state)))
+    if (monster.isBoss) {
+      state.gold += 42 * state.zone.act
+      awardItem(state, monster.name, state.zone.difficulty === 'heroic' ? 'epic' : 'rare')
+      advancePortal(state)
+      addLog(state, `${monster.name} derrotado. Portal estabilizado.`)
+    } else if (state.zone.kills % 3 === 0) {
       awardItem(state, monster.name)
     }
   }
 
   if (state.zone.kills >= state.zone.zone * 4) {
-    state.zone.kills = 0
-    state.zone.zone = Math.min(10, state.zone.zone + 1)
-    addLog(state, `Zona ${state.zone.zone} desbloqueada.`)
+    advancePortal(state)
   }
+}
+
+function advancePortal(state: GameState) {
+  state.zone.kills = 0
+  if (state.zone.zone < ZONES_PER_ACT) {
+    state.zone.zone += 1
+    addLog(state, `Zona ${state.zone.act}-${state.zone.zone} desbloqueada.`)
+    return
+  }
+
+  if (state.zone.act < ACTS) {
+    state.zone.act += 1
+    state.zone.zone = 1
+    addLog(state, `Ato ${state.zone.act} desbloqueado.`)
+    return
+  }
+
+  addLog(state, 'Ultima fronteira mantida. Continue farmando equipamentos.')
 }
 
 function grantXp(state: GameState, amount: number) {
@@ -349,6 +476,19 @@ function unlockProgress(state: GameState) {
     state.unlocks.autoOpenChest = true
     addLog(state, 'Auto-bau liberado no Sigil Board.')
   }
+}
+
+function zoneScale(zone: GameState['zone']) {
+  const difficulty = zone.difficulty === 'heroic' ? 0.55 : 0
+  return 1 + zone.zone * 0.08 + (zone.act - 1) * 0.36 + difficulty
+}
+
+function difficultyReward(state: GameState) {
+  return state.zone.difficulty === 'heroic' ? 1.7 : 1
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value))
 }
 
 function activeHeroes(state: GameState) {

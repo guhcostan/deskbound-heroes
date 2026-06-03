@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buySigilUpgrade,
+  challengeBoss,
   createInitialState,
   equipBestItems,
   meltLowRarity,
+  setDifficulty,
+  setPortalStage,
   tick,
   transmuteRarity,
 } from './engine'
@@ -79,5 +83,33 @@ describe('idle simulation', () => {
 
     expect(state.inventory).toHaveLength(1)
     expect(state.inventory[0]?.rarity).toBe('uncommon')
+  })
+
+  it('routes portal stages and difficulty without paid gates', () => {
+    let state = createInitialState(0)
+
+    state = setPortalStage(state, 2, 4)
+    state = setDifficulty(state, 'heroic')
+
+    expect(state.zone.act).toBe(2)
+    expect(state.zone.zone).toBe(4)
+    expect(state.zone.difficulty).toBe('heroic')
+    expect(state.monsters[0]?.maxHp).toBeGreaterThan(52)
+  })
+
+  it('spawns boss encounters and buys sigil upgrades with earned gold', () => {
+    let state = createInitialState(0)
+
+    state = challengeBoss(state)
+
+    expect(state.monsters[0]?.isBoss).toBe(true)
+
+    state.gold = 500
+    state = buySigilUpgrade(state, 'hero-slot')
+    state = buySigilUpgrade(state, 'auto-chest')
+
+    expect(state.unlocks.heroSlots).toBe(2)
+    expect(state.heroes.filter((hero) => hero.unlocked)).toHaveLength(2)
+    expect(state.unlocks.autoOpenChest).toBe(true)
   })
 })
