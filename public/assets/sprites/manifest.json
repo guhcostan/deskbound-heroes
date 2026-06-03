@@ -62,16 +62,34 @@
       }
     },
     "brawler": {
-      "idle": { "file": "/assets/sprites/brawler-idle.png", "frames": 4 },
-      "attack": { "file": "/assets/sprites/brawler-attack.png", "frames": 4 }
+      "idle": {
+        "file": "/assets/sprites/brawler-idle.png",
+        "frames": 4
+      },
+      "attack": {
+        "file": "/assets/sprites/brawler-attack.png",
+        "frames": 4
+      }
     },
     "mystic": {
-      "idle": { "file": "/assets/sprites/mystic-idle.png", "frames": 4 },
-      "cast": { "file": "/assets/sprites/mystic-cast.png", "frames": 4 }
+      "idle": {
+        "file": "/assets/sprites/mystic-idle.png",
+        "frames": 4
+      },
+      "cast": {
+        "file": "/assets/sprites/mystic-cast.png",
+        "frames": 4
+      }
     },
     "sentinel": {
-      "idle": { "file": "/assets/sprites/sentinel-idle.png", "frames": 4 },
-      "attack": { "file": "/assets/sprites/sentinel-attack.png", "frames": 4 }
+      "idle": {
+        "file": "/assets/sprites/sentinel-idle.png",
+        "frames": 4
+      },
+      "attack": {
+        "file": "/assets/sprites/sentinel-attack.png",
+        "frames": 4
+      }
     }
   }
 }

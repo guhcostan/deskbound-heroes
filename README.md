@@ -17,6 +17,10 @@ Inspired by the *desktop taskbar RPG* format popularized by commercial titles li
   ·
   <a href="docs/ASSETS.md"><strong>Assets</strong></a>
   ·
+  <a href="docs/ASSET_USAGE.md"><strong>Asset usage</strong></a>
+  ·
+  <a href="docs/GAME_UI.md"><strong>Game UI</strong></a>
+  ·
   <a href="CONTRIBUTING.md"><strong>Contributing</strong></a>
   ·
   <a href="https://ko-fi.com/guhcostan"><strong>Support on Ko-fi</strong></a>

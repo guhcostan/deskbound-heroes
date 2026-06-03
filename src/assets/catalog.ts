@@ -30,6 +30,9 @@ export const ASSETS = {
       },
     },
   },
+  backgrounds: {
+    act: (act: number) => `/assets/backgrounds/act-${Math.min(3, Math.max(1, act))}.png`,
+  },
   atlases: {
     gui: '/assets/atlases/deskbound-gui-kit.png',
     items: '/assets/atlases/deskbound-item-icons.png',
@@ -89,11 +92,10 @@ export function guiBorderImage(id: string): string {
 export function applyGuiTheme() {
   if (!guiManifest) return
   const root = document.documentElement
-  const sheet = guiManifest.atlas
   for (const [id, region] of Object.entries(guiManifest.regions)) {
     if (!region.slice) continue
     const [top, right, bottom, left] = region.slice
-    root.style.setProperty(`--gui-${id}-image`, `url("${sheet}")`)
+    root.style.setProperty(`--gui-${id}-image`, `url("/assets/gui-slices/${id}.png")`)
     root.style.setProperty(`--gui-${id}-slice`, `${top} ${right} ${bottom} ${left} fill`)
     root.style.setProperty(`--gui-${id}-width`, `${top}px ${right}px ${bottom}px ${left}px`)
   }
@@ -105,15 +107,22 @@ export function vfxRegion(id: string) {
 
 export function environmentForAct(act: number): RegionRect {
   const key = String(Math.min(3, Math.max(1, act)))
-  return envManifest?.acts[key] ?? { x: 0, y: (act - 1) * 280, w: 1536, h: 280 }
+  return envManifest?.acts[key] ?? { x: 0, y: 40 + (act - 1) * 280, w: 1536, h: 200 }
 }
 
 const FRAME = ASSETS.sprites.frame
 
-export function heroSpriteStyle(heroId: HeroClass, frame = 0): string {
+export function heroSpriteStyle(heroId: HeroClass, frame = 0, displaySize = 96): string {
   const sheet = ASSETS.sprites.heroes[heroId].idle
-  const x = -frame * FRAME
-  return `url("${sheet}") ${x}px 0 / ${FRAME * 4}px ${FRAME}px no-repeat`
+  const scale = displaySize / FRAME
+  const x = -frame * FRAME * scale
+  const sheetWidth = FRAME * 4 * scale
+  return [
+    `background-image:url("${sheet}")`,
+    `background-position:${x}px 0`,
+    `background-size:${sheetWidth}px ${displaySize}px`,
+    'background-repeat:no-repeat',
+  ].join(';')
 }
 
 export const ITEM_ICON_CELL = 96
@@ -138,13 +147,22 @@ const RARITY_ICON_ROW: Record<Rarity, number> = {
   cosmic: 7,
 }
 
-export function itemIconStyle(slot: Slot, rarity: Rarity = 'common'): string {
+export function itemIconStyle(slot: Slot, rarity: Rarity = 'common', displaySize = 30): string {
   const { col } = ITEM_ICON_BY_SLOT[slot]
   const row = RARITY_ICON_ROW[rarity] ?? 0
-  const x = -col * ITEM_ICON_CELL
-  const y = -row * ITEM_ICON_CELL
+  const cols = 6
+  const rows = 8
   const sheet = ASSETS.atlases.items
-  return `url("${sheet}") ${x}px ${y}px / ${ITEM_ICON_CELL * 6}px ${ITEM_ICON_CELL * 8}px no-repeat`
+  return [
+    `background-image:url("${sheet}")`,
+    `background-position:${-col * displaySize}px ${-row * displaySize}px`,
+    `background-size:${cols * displaySize}px ${rows * displaySize}px`,
+    'background-repeat:no-repeat',
+  ].join(';')
 }
 
 export const PORTAL_MAP_BG = ASSETS.generated.portalMap
+
+export function heroPortraitUrl(heroId: HeroClass) {
+  return `/assets/portraits/${heroId}.png`
+}

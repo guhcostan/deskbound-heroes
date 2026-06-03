@@ -1,5 +1,6 @@
 import { access, readFile } from 'node:fs/promises'
 import path from 'node:path'
+import sharp from 'sharp'
 
 const root = process.cwd()
 
@@ -8,6 +9,17 @@ function toPublicPath(url) {
   const clean = url.replace(/^\//, '')
   return clean.startsWith('public/') ? clean : `public/${clean}`
 }
+
+const actBackgrounds = ['1', '2', '3'].map((act) => `public/assets/backgrounds/act-${act}.png`)
+
+const heroPortraits = [
+  'guardian',
+  'sharpshot',
+  'oracle',
+  'brawler',
+  'mystic',
+  'sentinel',
+].map((id) => `public/assets/portraits/${id}.png`)
 
 const requiredPng = [
   'public/assets/sprites/brawler-idle.png',
@@ -25,6 +37,12 @@ const regionManifests = [
   'public/assets/atlases/environment-regions.json',
 ]
 
+const guiSlices = [
+  'public/assets/gui-slices/panel-frame.png',
+  'public/assets/gui-slices/dock-tab.png',
+  'public/assets/gui-slices/slot.png',
+]
+
 async function exists(file) {
   try {
     await access(path.join(root, file))
@@ -36,9 +54,36 @@ async function exists(file) {
 
 let failed = false
 
+for (const file of actBackgrounds) {
+  if (!(await exists(file))) {
+    console.error(`Missing background: ${file}`)
+    failed = true
+    continue
+  }
+  const meta = await sharp(file).metadata()
+  if (meta.width !== 720 || meta.height !== 180) {
+    console.error(`Background must be 720x180: ${file} (${meta.width}x${meta.height})`)
+    failed = true
+  }
+}
+
+for (const file of heroPortraits) {
+  if (!(await exists(file))) {
+    console.error(`Missing portrait: ${file}`)
+    failed = true
+  }
+}
+
 for (const file of requiredPng) {
   if (!(await exists(file))) {
     console.error(`Missing: ${file}`)
+    failed = true
+  }
+}
+
+for (const file of guiSlices) {
+  if (!(await exists(file))) {
+    console.error(`Missing GUI slice: ${file}`)
     failed = true
   }
 }

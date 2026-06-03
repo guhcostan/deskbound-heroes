@@ -69,16 +69,21 @@ test('desktop companion flow', async ({ page }) => {
     localStorage.setItem('deskbound-heroes-save-v1', JSON.stringify(initialSave))
   }, save)
 
-  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.setViewportSize({ width: 720, height: 180 })
   await page.goto('http://127.0.0.1:1420/')
-  await page.waitForTimeout(1200)
+  await page.waitForSelector('#game-canvas canvas', { timeout: 15_000 })
+  await page.waitForTimeout(600)
   await page.screenshot({ path: `${SCREENSHOT_DIR}/mini-mode.png`, fullPage: true })
+
+  const miniStrip = await page.locator('#game-strip').boundingBox()
+  expect(miniStrip?.height).toBeGreaterThan(150)
+
+  await page.setViewportSize({ width: 1280, height: 760 })
+  await page.getByRole('button', { name: 'Menu' }).click()
+  await page.waitForTimeout(500)
 
   const stripBox = await page.locator('#game-strip').boundingBox()
   expect(stripBox?.y).toBeGreaterThan(500)
-
-  await page.getByRole('button', { name: 'Menu' }).click()
-  await page.waitForTimeout(500)
 
   await page.getByRole('button', { name: 'Status' }).click()
   await page.getByRole('button', { name: 'Portal' }).click()
@@ -96,9 +101,7 @@ test('desktop companion flow', async ({ page }) => {
   }
   await heroWindow.scrollIntoViewIfNeeded()
   await page.getByRole('button', { name: 'Atiradora' }).click()
-  const rareSword = page.locator('#inventory [data-item-id="rare-sword"]')
-  await rareSword.scrollIntoViewIfNeeded()
-  await rareSword.click()
+  await page.locator('#inventory [data-item-id="rare-sword"]').click({ timeout: 5000 })
   await expect(page.locator('#equipment')).toContainText('Lamina', { timeout: 3000 })
   await page.locator('#equip').click()
   await page.locator('[data-window="sigils"]').scrollIntoViewIfNeeded()

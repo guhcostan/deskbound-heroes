@@ -8,13 +8,14 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420",
     "build": "tsc && vite build",
-    "assets:cut": "node scripts/cut-animation-sheet.mjs",
-    "assets:heroes": "node scripts/bootstrap-extra-heroes.mjs",
+    "assets:cut": "node scripts/cut-animation-sheet.mjs && node scripts/cut-environment-strips.mjs && node scripts/cut-gui-slices.mjs",
+    "assets:gui": "node scripts/cut-gui-slices.mjs",
     "assets:validate": "node scripts/validate-assets.mjs",
     "assets:contact": "node scripts/make-generated-contact-sheet.mjs public/assets/atlases output/playtest/final-asset-atlases-contact.png",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test tests/desktop-companion.e2e.js --reporter=line",
+    "test:playtest": "playwright test tests/full-playtest.e2e.js --reporter=line",
     "test:ci": "npm run assets:validate && npm run test && npm run build",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build"

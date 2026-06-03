@@ -3,7 +3,7 @@ import { LogicalSize } from '@tauri-apps/api/dpi'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
 import { TinyRpgScene } from './game/TinyRpgScene'
-import { DIFFICULTIES } from './sim/constants'
+import { DIFFICULTIES, DIFFICULTY_LABELS } from './sim/constants'
 import { HEROES, PETS, RARITY_COLORS, SIGIL_NODES, SKILL_NODES, SLOT_NAMES } from './sim/content'
 import {
   ACTS,
@@ -24,7 +24,7 @@ import {
 import { exportSaveJson, importSaveJson, loadGame, resetGame, saveGame } from './sim/storage'
 import {
   applyGuiTheme,
-  heroSpriteStyle,
+  heroPortraitUrl,
   itemIconStyle,
   loadAssetManifests,
   PORTAL_MAP_BG,
@@ -49,7 +49,10 @@ let activeWindows = new Set<WindowId>(['hero'])
 
 const WINDOW_POS_KEY = 'deskbound-window-pos'
 
-void loadAssetManifests().then(() => applyGuiTheme())
+document.documentElement.classList.add('companion-mini')
+if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  document.documentElement.classList.add('reduced-motion')
+}
 
 if ('__TAURI_INTERNALS__' in window) {
   window.addEventListener('DOMContentLoaded', () => {
@@ -72,14 +75,19 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
             )
             .join('')}
         </nav>
-        <div class="top-actions">
-          <button id="pin-window" type="button">Fixar: off</button>
-          <button id="export-save" type="button">Export</button>
-          <button id="import-save" type="button">Import</button>
-          <button id="motion-toggle" type="button">Motion: on</button>
-          <button id="ui-scale" type="button" title="Escala da UI">UI: 100%</button>
-          <button id="close-manager" type="button">Mini</button>
-          <button id="reset" type="button">Reset</button>
+        <div class="manager-chrome" aria-label="Controles da janela">
+          <button id="pin-window" type="button" class="chrome-btn">Fixar: off</button>
+          <button id="close-manager" type="button" class="chrome-btn chrome-btn--primary">Mini</button>
+          <details class="settings-drawer">
+            <summary class="chrome-btn">Ajustes</summary>
+            <div class="settings-menu" role="group" aria-label="Ajustes avancados">
+              <button id="export-save" type="button">Exportar save</button>
+              <button id="import-save" type="button">Importar save</button>
+              <button id="motion-toggle" type="button">Motion: on</button>
+              <button id="ui-scale" type="button" title="Escala da UI">UI: 100%</button>
+              <button id="reset" type="button" class="danger-btn">Reset</button>
+            </div>
+          </details>
         </div>
       </header>
 
@@ -133,7 +141,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
           </header>
           <div class="portal-controls">
             <div class="segmented difficulty-row">
-              ${DIFFICULTIES.map((d) => `<button data-difficulty="${d}" type="button">${d}</button>`).join('')}
+              ${DIFFICULTIES.map((d) => `<button data-difficulty="${d}" type="button">${DIFFICULTY_LABELS[d]}</button>`).join('')}
             </div>
             <button id="prev-zone" type="button">Zona anterior</button>
             <button id="next-zone" type="button">Proxima zona</button>
@@ -167,41 +175,56 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
 
     <section class="game-strip" id="game-strip" title="Clique para abrir o menu">
       <div id="game-canvas" aria-label="Campo de batalha"></div>
-      <aside class="status-rail">
-        <div class="brand">Deskbound Heroes</div>
-        <div class="metric"><span>Ouro</span><strong id="gold">0</strong></div>
-        <div class="metric"><span>Ato/Zona</span><strong id="zone">1-1</strong></div>
-        <div class="metric"><span>Bau</span><strong id="chest">0%</strong></div>
-        <button id="toggle-manager" type="button">Menu</button>
+      <aside class="status-rail hud" aria-label="Status da patrulha">
+        <p class="hud-brand">Deskbound Heroes</p>
+        <div class="hud-stats">
+          <div class="hud-chip hud-chip--gold">
+            <span class="hud-label">Ouro</span>
+            <strong id="gold">0</strong>
+          </div>
+          <div class="hud-chip">
+            <span class="hud-label">Zona</span>
+            <strong id="zone">1-1</strong>
+          </div>
+          <div class="hud-chip hud-chip--chest">
+            <span class="hud-label">Bau</span>
+            <strong id="chest">0%</strong>
+          </div>
+        </div>
+        <button id="toggle-manager" type="button" class="hud-menu-btn">Menu</button>
       </aside>
     </section>
   </main>
 `
 
-new Phaser.Game({
-  type: Phaser.AUTO,
-  parent: 'game-canvas',
-  width: 720,
-  height: 180,
-  backgroundColor: '#162b2c',
-  pixelArt: true,
-  scene: [new TinyRpgScene(() => state)],
-  scale: {
-    mode: Phaser.Scale.FIT,
-    autoCenter: Phaser.Scale.CENTER_BOTH,
-  },
+void loadAssetManifests().then(() => {
+  applyGuiTheme()
+
+  new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game-canvas',
+    width: 720,
+    height: 180,
+    backgroundColor: '#162b2c',
+    pixelArt: true,
+    scene: [new TinyRpgScene(() => state)],
+    scale: {
+      mode: Phaser.Scale.NONE,
+    },
+  })
+
+  bindControls()
+  void setManagerOpen(false)
+  renderUi(state)
+
+  setInterval(() => {
+    state = tick(state, 250)
+    renderUi(state)
+  }, 250)
+
+  setInterval(() => saveGame(state), 4000)
 })
 
-bindControls()
-void setManagerOpen(false)
-renderUi(state)
-
-setInterval(() => {
-  state = tick(state, 250)
-  renderUi(state)
-}, 250)
-
-setInterval(() => saveGame(state), 4000)
 window.addEventListener('beforeunload', () => saveGame(state))
 
 function bindControls() {
@@ -210,10 +233,12 @@ function bindControls() {
     void setManagerOpen(!managerOpen)
   })
 
-  document.querySelector<HTMLElement>('#game-strip')!.addEventListener('click', () => {
-    if (!managerOpen) {
-      void setManagerOpen(true)
-    }
+  document.querySelector<HTMLElement>('.status-rail')!.addEventListener('click', (event) => {
+    event.stopPropagation()
+  })
+
+  document.querySelector<HTMLElement>('#game-canvas')!.addEventListener('click', () => {
+    if (!managerOpen) void setManagerOpen(true)
   })
 
   document.querySelector<HTMLButtonElement>('#close-manager')!.addEventListener('click', () => {
@@ -405,6 +430,8 @@ async function setManagerOpen(open: boolean) {
   managerOpen = open
   if (open && activeWindows.size === 0) activeWindows.add('hero')
   document.querySelector<HTMLElement>('#shell')!.classList.toggle('is-mini', !open)
+  document.documentElement.classList.toggle('companion-mini', !open)
+  document.documentElement.classList.toggle('companion-manager', open)
   document.querySelector<HTMLButtonElement>('#toggle-manager')!.textContent = open ? 'Mini' : 'Menu'
 
   if ('__TAURI_INTERNALS__' in window) {
@@ -504,7 +531,7 @@ function renderFormation(current: GameState) {
         .map(
           (hero) => `
           <button type="button" class="${current.formation.includes(hero.id) ? 'is-active' : ''}" data-formation-hero="${hero.id}">
-            <span class="avatar ${hero.id}" style="background:${heroSpriteStyle(hero.id)}"></span>
+            <img class="avatar ${hero.id}" src="${heroPortraitUrl(hero.id)}" width="26" height="26" alt="" />
             ${HEROES[hero.id].name}
           </button>
         `,
@@ -533,7 +560,7 @@ function renderStatus(current: GameState) {
       const xpPct = Math.max(0, Math.min(100, (hero.xp / (hero.level * 80)) * 100))
       return `
         <article class="hero-card ${unlocked}">
-          <div class="avatar ${hero.id}" style="background:${heroSpriteStyle(hero.id)}"></div>
+          <img class="avatar ${hero.id}" src="${heroPortraitUrl(hero.id)}" width="34" height="34" alt="" />
           <div>
             <strong>${definition.name}</strong>
             <span>${definition.role}</span>
@@ -554,8 +581,8 @@ function renderHero(current: GameState) {
   document.querySelector('#hero-picker')!.innerHTML = current.heroes
     .map(
       (candidate) => `
-        <button class="${candidate.id === hero.id ? 'is-active' : ''}" data-hero="${candidate.id}" type="button">
-          <span class="avatar ${candidate.id}" style="background:${heroSpriteStyle(candidate.id)}"></span>
+        <button class="${candidate.id === hero.id ? 'is-active' : ''}${candidate.unlocked ? '' : ' is-locked'}" data-hero="${candidate.id}" type="button">
+          <img class="avatar ${candidate.id}" src="${heroPortraitUrl(candidate.id)}" width="36" height="36" alt="" />
           ${HEROES[candidate.id].name}
         </button>
       `,
@@ -563,7 +590,7 @@ function renderHero(current: GameState) {
     .join('')
 
   document.querySelector('#hero-detail')!.innerHTML = `
-    <div class="hero-portrait ${hero.id}" style="background:${heroSpriteStyle(hero.id)}"></div>
+    <img class="hero-portrait ${hero.id}" src="${heroPortraitUrl(hero.id)}" width="82" height="96" alt="${definition.name}" />
     <div>
       <h2>${definition.name}</h2>
       <p>${definition.role}</p>
@@ -585,7 +612,7 @@ function renderHero(current: GameState) {
         : itemIconStyle(slot as Slot)
       return `
         <article class="equipment-slot ${item ? '' : 'empty'}">
-          <span class="slot-icon" style="background:${iconBg}"></span>
+          <span class="slot-icon" style="${iconBg}"></span>
           <strong>${label}</strong>
           <small>${item ? `${item.name} +${item.power}` : 'Vazio'}</small>
         </article>
@@ -600,7 +627,7 @@ function renderHero(current: GameState) {
       const iconBg = itemIconStyle(item.slot, item.rarity)
       return `
         <article class="item is-clickable" data-item-id="${item.id}" style="--rarity:${color}">
-          <span class="item-icon" style="background:${iconBg}" title="${SLOT_NAMES[item.slot]}"></span>
+          <span class="item-icon" style="${iconBg}" title="${SLOT_NAMES[item.slot]}"></span>
           <div>
             <strong>${item.name}</strong>
             <span>${SLOT_NAMES[item.slot]} | Nv. ${item.level} | +${item.power}</span>

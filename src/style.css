@@ -1,9 +1,13 @@
 :root {
   --ui-scale: 1;
+
+  /* Palette — deskbound bronze / forest */
   --bg: #111518;
+  --bg-playfield-void: #0a0c0e;
   --panel: #1c2021;
   --panel-2: #282827;
   --panel-3: #3a2423;
+  --hud-surface: #17191d;
   --line: #57463a;
   --line-bright: #9f6c38;
   --text: #f4ead4;
@@ -12,8 +16,19 @@
   --mint: #73d7a5;
   --blue: #6bb6e8;
   --danger: #f2685d;
-  --radius: 6px;
+  --phaser-bg: #162b2c;
+
+  /* Typography */
   --font-ui: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: "Cinzel", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+
+  /* Layout & chrome */
+  --radius: 6px;
+  --strip-height: 180px;
+  --motion-fast: 120ms;
+  --motion-panel: 220ms;
+  --shadow-panel: 0 10px 22px rgba(0, 0, 0, 0.28);
+  --focus-ring: 0 0 0 2px #111518, 0 0 0 4px var(--gold);
 
   color: var(--text);
   background: var(--bg);
@@ -34,6 +49,40 @@ body,
   min-width: 720px;
   min-height: 100vh;
   margin: 0;
+}
+
+html.companion-mini,
+html.companion-mini body,
+html.companion-mini #app {
+  height: 180px;
+  min-height: 180px;
+  max-height: 180px;
+  overflow: hidden;
+}
+
+html.companion-mini .app-shell,
+.app-shell.is-mini {
+  height: 180px;
+  min-height: 180px;
+  max-height: 180px;
+  grid-template-rows: 180px;
+}
+
+html.companion-mini .manager,
+.app-shell.is-mini .manager {
+  display: none;
+}
+
+html.companion-manager,
+html.companion-manager body,
+html.companion-manager #app {
+  min-height: 760px;
+}
+
+html.companion-manager .app-shell {
+  height: 100vh;
+  max-height: none;
+  grid-template-rows: minmax(0, 1fr) 180px;
 }
 
 body {
@@ -57,6 +106,17 @@ button.is-active {
   box-shadow: inset 0 0 0 1px rgba(228, 182, 87, 0.34);
 }
 
+button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.danger-btn {
+  border-color: #8b3a34;
+  color: #ffd4d0;
+  background: linear-gradient(#6b2a28, #3a1818);
+}
+
 button:disabled {
   cursor: default;
   opacity: 0.48;
@@ -72,8 +132,11 @@ ol {
 
 h1,
 h2 {
+  font-family: var(--font-display);
   font-size: 15px;
-  line-height: 1;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
   color: var(--gold);
 }
 
@@ -89,11 +152,9 @@ h2 {
     var(--bg);
 }
 
-.app-shell.is-mini {
-  grid-template-rows: 1fr 180px;
-}
-
 .manager {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
   overflow: hidden;
   border-bottom: 2px solid #07090a;
@@ -102,26 +163,74 @@ h2 {
   width: calc(100% / var(--ui-scale));
 }
 
-.app-shell.is-mini .manager {
-  visibility: hidden;
-  pointer-events: none;
-}
-
 .manager-topbar {
   display: flex;
-  min-height: 56px;
+  flex-shrink: 0;
+  min-height: 52px;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 8px 10px;
   border-bottom: 2px solid #0b0d0e;
-  background:
-    linear-gradient(180deg, rgba(23, 26, 29, 0.92), rgba(23, 26, 29, 0.98)),
-    url("/assets/atlases/deskbound-gui-kit.png") 0 -880px / 1536px 1024px no-repeat;
+  background: linear-gradient(180deg, #1e2226 0%, #14171a 100%);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.manager-chrome {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.chrome-btn {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.chrome-btn--primary {
+  border-color: var(--gold);
+  color: #fff6d8;
+}
+
+.settings-drawer {
+  position: relative;
+}
+
+.settings-drawer > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.settings-drawer > summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 4px;
+  min-width: 148px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(20, 23, 26, 0.96);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(6px);
+}
+
+.settings-menu button {
+  width: 100%;
+  min-height: 30px;
+  font-size: 11px;
 }
 
 .window-dock,
-.top-actions,
+.manager-chrome,
 .portal-controls,
 .forge-actions,
 .subbar,
@@ -158,51 +267,41 @@ h2 {
 
 .window-layer {
   display: grid;
+  flex: 1;
   grid-auto-flow: column;
   grid-auto-columns: max-content;
+  align-items: start;
   gap: 10px;
-  height: calc(100vh - 236px);
-  min-height: 300px;
-  padding: 10px;
+  min-height: 0;
+  padding: 12px 10px 10px;
   overflow-x: auto;
   overflow-y: hidden;
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 100%, rgba(115, 215, 165, 0.06), transparent 70%),
+    var(--bg-playfield-void);
 }
 
 .panel {
   min-height: 160px;
-  border-style: solid;
-  border-color: transparent;
-  border-width: var(--gui-panel-frame-width, 12px);
-  border-image-source: var(--gui-panel-frame-image, none);
-  border-image-slice: var(--gui-panel-frame-slice, 12 fill);
-  border-image-width: var(--gui-panel-frame-width, 12px);
-  border-image-repeat: stretch;
+  border: 12px solid transparent;
+  border-image: url("/assets/gui-slices/panel-frame.png") 24 fill / 12px stretch;
   border-radius: var(--radius);
-  background:
-    linear-gradient(180deg, rgba(40, 40, 39, 0.94), rgba(28, 32, 33, 0.98)),
-    url("/assets/atlases/deskbound-gui-kit.png") -40px -40px / 1536px 1024px no-repeat;
+  background: linear-gradient(180deg, rgba(40, 40, 39, 0.94), rgba(28, 32, 33, 0.98));
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.05),
-    0 10px 22px rgba(0, 0, 0, 0.28);
+    var(--shadow-panel);
 }
 
 .dock-button.is-active {
-  border-style: solid;
-  border-color: transparent;
-  border-width: var(--gui-dock-tab-width, 8px);
-  border-image-source: var(--gui-dock-tab-image, none);
-  border-image-slice: var(--gui-dock-tab-slice, 8 fill);
-  border-image-width: var(--gui-dock-tab-width, 8px);
+  border: 8px solid transparent;
+  border-image: url("/assets/gui-slices/dock-tab.png") 12 fill / 8px stretch;
+  color: #fff6d8;
 }
 
 .equipment-slot,
 .inventory .item-row {
-  border-style: solid;
-  border-color: transparent;
-  border-width: var(--gui-slot-width, 6px);
-  border-image-source: var(--gui-slot-image, none);
-  border-image-slice: var(--gui-slot-slice, 6 fill);
-  border-image-width: var(--gui-slot-width, 6px);
+  border: 6px solid transparent;
+  border-image: url("/assets/gui-slices/slot.png") 8 fill / 6px stretch;
 }
 
 .manager-window {
@@ -215,6 +314,7 @@ h2 {
 .manager-window.is-open {
   display: flex;
   flex-direction: column;
+  max-height: 100%;
   min-height: 0;
 }
 
@@ -277,9 +377,10 @@ h2 {
 
 .game-strip {
   display: grid;
-  grid-template-columns: minmax(520px, 1fr) 178px;
+  grid-template-columns: 720px minmax(0, 1fr);
   gap: 0;
   min-height: 180px;
+  max-height: 180px;
   border-top: 2px solid #0c0f10;
   background: #0c0f10;
 }
@@ -289,33 +390,112 @@ h2 {
 }
 
 #game-canvas {
-  min-height: 180px;
+  width: 720px;
+  height: var(--strip-height);
+  flex-shrink: 0;
   overflow: hidden;
+  background: var(--phaser-bg);
 }
 
 #game-canvas canvas {
+  display: block;
   image-rendering: pixelated;
 }
 
-.status-rail {
+.status-rail.hud {
   display: grid;
-  align-content: start;
-  gap: 8px;
-  padding: 10px;
+  align-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 10px;
   border-left: 2px solid #131719;
-  background: linear-gradient(180deg, #25272b, #17191d);
+  background: linear-gradient(180deg, rgba(37, 39, 43, 0.94), rgba(23, 25, 29, 0.98));
+  backdrop-filter: blur(4px);
 }
 
-.brand {
-  padding: 8px;
-  border: 1px solid #5d4639;
-  border-radius: var(--radius);
-  color: var(--gold);
-  background: #251a19;
-  font-size: 13px;
-  font-weight: 900;
+.hud-brand {
+  margin: 0;
+  padding: 6px 4px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
   text-align: center;
   text-transform: uppercase;
+  color: var(--gold);
+}
+
+.hud-stats {
+  display: grid;
+  gap: 5px;
+}
+
+.hud-chip {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  align-items: center;
+  padding: 6px 8px;
+  border: 1px solid #3c3431;
+  border-radius: var(--radius);
+  background: var(--hud-surface);
+  font-size: 11px;
+}
+
+.hud-label {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.hud-chip strong {
+  color: var(--mint);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-chip--gold strong {
+  color: var(--gold);
+}
+
+.hud-chip--chest strong {
+  color: var(--blue);
+}
+
+.hud-menu-btn {
+  width: 100%;
+  min-height: 30px;
+  border-color: var(--line-bright);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+html.companion-mini .hud-brand {
+  display: none;
+}
+
+html.companion-mini .hud-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+html.companion-mini .hud-chip {
+  grid-template-columns: 1fr;
+  gap: 2px;
+  padding: 4px 5px;
+  text-align: center;
+}
+
+html.companion-mini .hud-label {
+  font-size: 9px;
+}
+
+html.companion-mini .hud-chip strong {
+  font-size: 11px;
 }
 
 .metric {
@@ -326,7 +506,7 @@ h2 {
   padding: 8px;
   border: 1px solid #3c3431;
   border-radius: var(--radius);
-  background: #17191d;
+  background: var(--hud-surface);
   font-size: 12px;
 }
 
@@ -409,18 +589,21 @@ h2 {
   font-size: 13px;
 }
 
-.avatar {
-  width: 34px;
-  height: 34px;
-  border: 2px solid #111;
-  border-radius: 4px;
-  image-rendering: pixelated;
-  box-shadow: inset 0 -8px rgba(0, 0, 0, 0.2);
-}
-
 .avatar,
 .hero-portrait {
+  display: block;
+  border: 2px solid #111;
+  border-radius: 4px;
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: pixelated;
+  background: #111518;
+}
+
+.slot-icon,
+.item-icon {
   background-color: #111518;
+  background-repeat: no-repeat;
 }
 
 .bar {
@@ -449,6 +632,11 @@ h2 {
 .hero-window {
   width: 620px;
   min-width: 620px;
+  max-height: 100%;
+}
+
+.hero-window.is-open .hero-layout {
+  overflow: auto;
 }
 
 .inventory-panel .subbar {
@@ -473,8 +661,17 @@ h2 {
 }
 
 .hero-picker .avatar {
-  width: 26px;
-  height: 26px;
+  width: 36px;
+  height: 36px;
+}
+
+.hero-picker button.is-locked {
+  opacity: 0.82;
+}
+
+.hero-picker button.is-locked .avatar {
+  filter: brightness(1.35) contrast(1.12) saturate(1.05);
+  background: #1a2228;
 }
 
 .hero-sheet {
@@ -648,10 +845,12 @@ h2 {
   padding: 8px;
   overflow: auto;
   min-height: 200px;
-  background-size: cover;
-  background-position: center;
+  background-color: #12151a;
+  background-size: contain;
+  background-position: center center;
   background-repeat: no-repeat;
   border-radius: var(--radius);
+  border: 1px solid #40352c;
 }
 
 .act-lane {
@@ -661,8 +860,9 @@ h2 {
   border: 1px solid #40352c;
   border-radius: var(--radius);
   background:
-    linear-gradient(90deg, rgba(228, 182, 87, 0.08), transparent),
-    #16191b;
+    linear-gradient(90deg, rgba(228, 182, 87, 0.06), transparent),
+    rgba(18, 21, 24, 0.78);
+  backdrop-filter: blur(2px);
 }
 
 .act-nodes {
@@ -753,8 +953,8 @@ html.reduced-motion * {
   min-width: 340px;
 }
 
-.sigil-list {
-  max-height: calc(100vh - 340px);
+.sigils-window.is-open .sigil-list {
+  max-height: none;
 }
 
 .sigil-card {
@@ -797,8 +997,11 @@ html.reduced-motion * {
     grid-template-rows: 1fr 220px;
   }
 
+  html.companion-mini .app-shell,
   .app-shell.is-mini {
-    grid-template-rows: 1fr 220px;
+    grid-template-rows: 180px;
+    height: 180px;
+    max-height: 180px;
   }
 
   .manager-topbar,
@@ -810,13 +1013,55 @@ html.reduced-motion * {
     grid-template-rows: minmax(150px, 1fr) auto;
   }
 
-  .status-rail {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .status-rail.hud {
+    grid-template-columns: 1fr;
     border-top: 2px solid #131719;
     border-left: 0;
   }
 
-  .brand {
+  .hud-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .hud-brand {
     text-align: left;
+  }
+
+  .manager-window {
+    width: min(100%, 100vw);
+    min-width: 0;
+  }
+
+  .hero-window,
+  .portal-window {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .hero-layout {
+    grid-template-rows: auto auto auto auto minmax(100px, 1fr);
+    overflow: auto;
+  }
+
+  .hero-sheet {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+
+  .hero-portrait {
+    width: 64px;
+    height: 76px;
+  }
+
+  .equipment-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .inventory {
+    grid-template-columns: 1fr;
+    max-height: 200px;
+  }
+
+  .inventory-panel {
+    min-height: 120px;
   }
 }

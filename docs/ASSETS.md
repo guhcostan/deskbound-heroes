@@ -1,5 +1,7 @@
 # Asset Pipeline
 
+> **Como consumir assets no código (Phaser, CSS, DOM)?** Ver [ASSET_USAGE.md](./ASSET_USAGE.md).
+
 Deskbound Heroes uses original project-owned pixel-art assets generated for this repository. The current asset drop covers the core surfaces needed for a complete desktop idle RPG UI and battle strip.
 
 ## Final Atlases
