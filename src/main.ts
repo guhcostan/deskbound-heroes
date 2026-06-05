@@ -1,6 +1,6 @@
 import Phaser from 'phaser'
-import { LogicalSize } from '@tauri-apps/api/dpi'
-import { getCurrentWindow } from '@tauri-apps/api/window'
+import { LogicalSize, PhysicalPosition } from '@tauri-apps/api/dpi'
+import { currentMonitor, getCurrentWindow } from '@tauri-apps/api/window'
 import './style.css'
 import { TinyRpgScene } from './game/TinyRpgScene'
 import { HEROES, RARITY_COLORS, SLOT_NAMES } from './sim/content'
@@ -35,6 +35,10 @@ let managerOpen = false
 let alwaysOnTop = false
 let selectedHero: HeroClass = 'guardian'
 let activeWindows = new Set<WindowId>(['hero'])
+
+const MINI_WINDOW = { width: 720, height: 180 }
+const MANAGER_WINDOW = { width: 1280, height: 760 }
+const DESKTOP_MARGIN = 14
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <main class="app-shell is-mini" id="shell">
@@ -303,8 +307,26 @@ async function setManagerOpen(open: boolean) {
   document.querySelector<HTMLButtonElement>('#toggle-manager')!.textContent = open ? 'Mini' : 'Menu'
 
   if ('__TAURI_INTERNALS__' in window) {
-    await getCurrentWindow().setSize(new LogicalSize(open ? 1280 : 720, open ? 760 : 180))
+    await resizeCompanionWindow(open ? MANAGER_WINDOW : MINI_WINDOW)
   }
+}
+
+async function resizeCompanionWindow(size: typeof MINI_WINDOW) {
+  const appWindow = getCurrentWindow()
+  await appWindow.setSize(new LogicalSize(size.width, size.height))
+
+  const monitor = await currentMonitor()
+  if (!monitor) return
+
+  const scaleFactor = await appWindow.scaleFactor()
+  const workArea = monitor.workArea
+  const physicalWidth = Math.round(size.width * scaleFactor)
+  const physicalHeight = Math.round(size.height * scaleFactor)
+  const margin = Math.round(DESKTOP_MARGIN * scaleFactor)
+  const x = workArea.position.x + Math.max(0, Math.round((workArea.size.width - physicalWidth) / 2))
+  const y = workArea.position.y + Math.max(0, workArea.size.height - physicalHeight - margin)
+
+  await appWindow.setPosition(new PhysicalPosition(x, y))
 }
 
 async function setAlwaysOnTop(value: boolean) {
