@@ -90,3 +90,49 @@ test('desktop companion flow', async ({ page }) => {
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${SCREENSHOT_DIR}/mini-mode-after-actions.png`, fullPage: true })
 })
+
+test('remaining controls: strip click, pin, close, portal nav, normal mode, reset', async ({ page }) => {
+  const consoleMessages = []
+  page.on('console', (message) => consoleMessages.push(`${message.type()}: ${message.text()}`))
+  page.on('pageerror', (error) => consoleMessages.push(`pageerror: ${error.message}`))
+
+  await page.addInitScript((initialSave) => {
+    localStorage.setItem('deskbound-heroes-save-v1', JSON.stringify(initialSave))
+  }, save)
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto('http://127.0.0.1:1420/')
+  await page.waitForTimeout(500)
+
+  await page.locator('#game-strip').click()
+  await expect(page.locator('#shell')).not.toHaveClass(/is-mini/)
+
+  await page.getByRole('button', { name: 'Fixar: off' }).click()
+  await expect(page.getByRole('button', { name: 'Fixar: on' })).toBeVisible()
+  await expect(page.locator('#shell')).toHaveClass(/is-pinned/)
+  await page.getByRole('button', { name: 'Fixar: on' }).click()
+  await expect(page.getByRole('button', { name: 'Fixar: off' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Status' }).click()
+  await page.getByRole('button', { name: 'Fechar Status' }).click()
+  await expect(page.locator('[data-window="status"]')).not.toHaveClass(/is-open/)
+
+  await page.getByRole('button', { name: 'Portal' }).click()
+  await page.getByRole('button', { name: 'Heroic' }).click()
+  await expect(page.locator('#zone')).toContainText('heroic')
+  await page.getByRole('button', { name: 'Normal' }).click()
+  await expect(page.locator('#zone')).toContainText('normal')
+
+  await page.getByRole('button', { name: 'Proxima zona' }).click()
+  await expect(page.locator('#zone')).toContainText('1-5')
+  await page.getByRole('button', { name: 'Zona anterior' }).click()
+  await expect(page.locator('#zone')).toContainText('1-4')
+
+  await page.getByRole('button', { name: 'Reset' }).click()
+  await expect(page.locator('#gold')).toHaveText('0')
+  await expect(page.locator('#zone')).toContainText('1-1 normal')
+  await expect(page.locator('#inventory')).toBeEmpty()
+  await expect(page.locator('#shell')).not.toHaveClass(/is-pinned/)
+
+  expect(consoleMessages.filter((message) => message.includes('error')).join('\n')).toBe('')
+})
