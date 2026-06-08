@@ -52,14 +52,12 @@ export class TinyRpgScene extends Phaser.Scene {
     this.load.spritesheet('boar-charge', '/assets/sprites/boar-charge.png', frameConfig)
     this.load.spritesheet('goblin-idle', '/assets/sprites/goblin-idle.png', frameConfig)
     this.load.spritesheet('goblin-slash', '/assets/sprites/goblin-slash.png', frameConfig)
-    this.load.image('battle-environment', ASSETS.atlases.environment)
+    this.load.image('battle-backdrop', ASSETS.runtime.battleBackdrop)
   }
 
   create() {
     this.cameras.main.setBackgroundColor('#162b2c')
-    const bg = this.add.image(360, 90, 'battle-environment').setDepth(0)
-    bg.setCrop(0, 0, 1536, 280)
-    bg.setDisplaySize(720, 180)
+    this.add.image(360, 90, 'battle-backdrop').setDepth(0)
     this.worldLayer = this.add.graphics().setDepth(1)
     this.createSpriteAnimations()
   }
@@ -87,14 +85,12 @@ export class TinyRpgScene extends Phaser.Scene {
   }
 
   private drawBackground(layer: Phaser.GameObjects.Graphics) {
-    if (!this.textures.exists('battle-environment')) {
+    if (!this.textures.exists('battle-backdrop')) {
       layer.fillStyle(0x6bbf90, 1)
       layer.fillRect(0, 0, 720, 180)
     }
-    layer.fillStyle(0x20352f, 0.55)
-    layer.fillRect(0, 144, 720, 36)
-    layer.fillStyle(0x74c365, 0.35)
-    layer.fillRect(182, 136, 456, 10)
+    layer.fillStyle(0x102022, 0.28)
+    layer.fillRect(0, 150, 720, 30)
   }
 
   private drawHero(

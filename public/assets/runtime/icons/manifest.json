@@ -1,0 +1,8 @@
+{
+  "weapon": "/assets/runtime/icons/weapon.png",
+  "helm": "/assets/runtime/icons/helm.png",
+  "armor": "/assets/runtime/icons/armor.png",
+  "boots": "/assets/runtime/icons/boots.png",
+  "charm": "/assets/runtime/icons/charm.png",
+  "ring": "/assets/runtime/icons/ring.png"
+}

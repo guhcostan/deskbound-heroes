@@ -377,7 +377,7 @@ function renderStatus(current: GameState) {
       const xpPct = Math.max(0, Math.min(100, (hero.xp / (hero.level * 80)) * 100))
       return `
         <article class="hero-card ${unlocked}">
-          <div class="avatar ${hero.id}" style="background:${heroSpriteStyle(hero.id)}"></div>
+          <div class="avatar ${hero.id}" style="background:${heroSpriteStyle(hero.id, 0, 48)}"></div>
           <div>
             <strong>${definition.name}</strong>
             <span>${definition.role}</span>
@@ -399,7 +399,7 @@ function renderHero(current: GameState) {
     .map(
       (candidate) => `
         <button class="${candidate.id === hero.id ? 'is-active' : ''}" data-hero="${candidate.id}" type="button">
-          <span class="avatar ${candidate.id}" style="background:${heroSpriteStyle(candidate.id)}"></span>
+          <span class="avatar ${candidate.id}" style="background:${heroSpriteStyle(candidate.id, 0, 48)}"></span>
           ${HEROES[candidate.id].name}
         </button>
       `,
