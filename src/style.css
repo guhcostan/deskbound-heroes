@@ -215,8 +215,8 @@ h2 {
 
 .manager-window {
   display: none;
-  width: 330px;
-  min-width: 330px;
+  width: 310px;
+  min-width: 310px;
   overflow: hidden;
 }
 
@@ -452,8 +452,8 @@ h2 {
 /* ─── HERO WINDOW ───────────────────────────────────────────── */
 
 .hero-window {
-  width: 580px;
-  min-width: 580px;
+  width: 540px;
+  min-width: 540px;
 }
 
 .hero-layout {
@@ -579,7 +579,7 @@ h2 {
 }
 
 .inventory {
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   max-height: 230px;
 }
 
@@ -617,8 +617,8 @@ h2 {
 /* ─── PORTAL WINDOW ─────────────────────────────────────────── */
 
 .portal-window {
-  width: 460px;
-  min-width: 460px;
+  width: 430px;
+  min-width: 430px;
 }
 
 .portal-content {
@@ -712,8 +712,8 @@ h2 {
 /* ─── SIGILS ────────────────────────────────────────────────── */
 
 .sigils-window {
-  width: 340px;
-  min-width: 340px;
+  width: 310px;
+  min-width: 310px;
 }
 
 .sigil-list {
@@ -732,8 +732,8 @@ h2 {
 /* ─── LOG ───────────────────────────────────────────────────── */
 
 .log-window {
-  width: 300px;
-  min-width: 300px;
+  width: 270px;
+  min-width: 270px;
 }
 
 .log {
